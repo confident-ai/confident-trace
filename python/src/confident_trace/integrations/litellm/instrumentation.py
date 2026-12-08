@@ -4,7 +4,8 @@ import inspect
 
 from opentelemetry.trace import StatusCode
 
-from ..._attributes import SPAN_TYPE, Integration
+from ..._attributes import HTTP_REQUEST_RESEND_COUNT, SPAN_TYPE, Integration
+from ..._core.safety import safe
 from ..._semconv import genai_v1_41_0 as ai
 from .._shared.extraction import get
 from .._shared.lifecycle import begin_call, finish_call, streamed, wrapper
@@ -20,10 +21,11 @@ TARGETS = [
     ("litellm", "Router", "completion"),
     ("litellm", "Router", "acompletion"),
 ]
+ATTEMPTED_RETRIES_HEADER = "x-litellm-attempted-retries"
 
 
 def begin(params, instance=None):
-    return begin_call(
+    op = begin_call(
         "chat",
         "litellm",
         params.get("model"),
@@ -33,11 +35,36 @@ def begin(params, instance=None):
         request,
         integration=Integration.LITELLM,
     )
+    op.streamed = params.get("stream") is True
+    return op
+
+
+def retry_count(op, retries):
+    if type(retries) is int and retries > 0:
+        safe(op.span.set_attribute, HTTP_REQUEST_RESEND_COUNT, retries)
+
+
+def attempted_retries(value):
+    try:
+        private = object.__getattribute__(value, "__pydantic_private__")
+    except AttributeError:
+        return None
+    hidden = private.get("_hidden_params") if type(private) is dict else None
+    return get(get(hidden, "additional_headers"), ATTEMPTED_RETRIES_HEADER)
+
+
+def failure(op, error):
+    # Streamed successes carry no count, so recording only their failures would
+    # skew the retry success rate. The router sets max_retries only beside the
+    # retries it actually made; num_retries alone is the configured limit.
+    if not op.streamed and type(get(error, "max_retries")) is int:
+        retry_count(op, get(error, "num_retries"))
 
 
 def response(op, value):
     if get(value, "error"):
         op.span.set_status(StatusCode.ERROR)
+    retry_count(op, attempted_retries(value))
     extract_response(op, value)
 
 
@@ -68,6 +95,7 @@ def instrument(runtime):
             lambda op, value: finish(op, value, asynchronous),
             asynchronous=asynchronous,
             positional=("model", "messages"),
+            failure=failure,
         )
 
     return install_targets(TARGETS, factory)

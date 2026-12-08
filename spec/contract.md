@@ -147,10 +147,17 @@ truncated. Bedrock calls with a configured guardrail write
 `confident.span.guardrail_blocked`: `true` when the model stopped with
 `guardrail_intervened`, `false` otherwise.
 
-`http.request.resend_count` and `confident.llm.fallback` have no provider source and
-are written only when the application sets them on the active span:
-`retry_count`/`retryCount` and `guardrail_blocked`/`guardrailBlocked` on any span,
-`fallback` and `structured_output_schema`/`structuredOutputSchema` on LLM spans.
+Python Bedrock calls write `http.request.resend_count` from Botocore's
+`ResponseMetadata.RetryAttempts` when it is above zero, on a response and on a
+`ClientError`, and a failed call takes `http.response.status_code` from the same
+metadata. Non-streamed Python LiteLLM Router calls write it from
+`x-litellm-attempted-retries` on a response, and from the retries the router stamps
+on the error (`num_retries`, beside `max_retries`) once they run out; streamed calls
+write neither, so a retry success rate never counts only failures.
+`confident.llm.fallback` has no provider source. Applications can set these on the
+active span: `retry_count`/`retryCount` and `guardrail_blocked`/`guardrailBlocked`
+on any span, `fallback` and `structured_output_schema`/`structuredOutputSchema` on
+LLM spans.
 
 ## Receiver handoff (implemented separately)
 

@@ -1,6 +1,7 @@
 """Real LiteLLM SDK, with mock completions and local OpenAI transports."""
 
 import os
+from types import SimpleNamespace
 
 os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
 
@@ -10,6 +11,7 @@ from conftest import spans
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 import confident_trace as ct
+from confident_trace.integrations.litellm.instrumentation import failure
 
 litellm = pytest.importorskip("litellm")
 
@@ -119,6 +121,7 @@ def test_error(captured):
     records = spans(captured)
     assert len(records) == 1
     assert records[0].status.status_code.name == "ERROR"
+    assert "http.request.resend_count" not in records[0].attributes
 
 
 def test_restore(captured):
@@ -272,3 +275,62 @@ async def test_async_stream_error(captured):
     records = spans(captured)
     assert len(records) == 1
     assert records[0].status.status_code.name == "ERROR"
+
+
+def two_deployment_router(mock_response):
+    return litellm.Router(
+        model_list=[
+            {
+                "model_name": "alias",
+                "litellm_params": {
+                    "model": "openai/gpt-4o-mini",
+                    "mock_response": mock_response,
+                    "api_key": "test",
+                },
+                "model_info": {"id": f"deployment-{index}"},
+            }
+            for index in range(2)
+        ]
+    )
+
+
+def test_router_retry_count(captured):
+    result = two_deployment_router("hello").completion(
+        "alias",
+        [{"role": "user", "content": "hi"}],
+        mock_testing_rate_limit_error=True,
+        num_retries=1,
+    )
+    assert result.choices[0].message.content == "hello"
+    (s,) = spans(captured)
+    assert s.attributes["http.request.resend_count"] == 1
+
+
+async def test_async_router_retries_exhausted(captured):
+    with pytest.raises(litellm.RateLimitError):
+        await two_deployment_router("litellm.RateLimitError").acompletion(
+            "alias",
+            [{"role": "user", "content": "hi"}],
+            mock_testing_rate_limit_error=True,
+            num_retries=1,
+        )
+    (s,) = spans(captured)
+    assert s.status.status_code.name == "ERROR"
+    assert s.attributes["http.request.resend_count"] == 1
+
+
+@pytest.mark.parametrize(
+    "streamed,error,expected",
+    [
+        (False, SimpleNamespace(max_retries=2, num_retries=2), 2),
+        (True, SimpleNamespace(max_retries=2, num_retries=2), None),
+        (False, SimpleNamespace(num_retries=2), None),
+    ],
+)
+def test_failure_retry_count(streamed, error, expected):
+    recorded = {}
+    op = SimpleNamespace(
+        streamed=streamed, span=SimpleNamespace(set_attribute=recorded.__setitem__)
+    )
+    failure(op, error)
+    assert recorded.get("http.request.resend_count") == expected

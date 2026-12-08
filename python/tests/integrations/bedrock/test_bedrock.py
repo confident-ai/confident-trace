@@ -241,8 +241,50 @@ def test_bedrock_error_and_patch_ownership(telemetry, client):
     attrs = spans(exporter)[0].attributes
     assert "error.type" in attrs
     assert "private" not in str(attrs)
+    assert attrs["http.response.status_code"] == 400
+    assert "http.request.resend_count" not in attrs
     ct.shutdown()
     assert vars(BaseClient)["_make_api_call"] is original
+
+
+@pytest.mark.parametrize("retries,expected", [(2, 2), (0, None)])
+def test_converse_retry_count(telemetry, client, retries, expected):
+    exporter = enable(telemetry, "bedrock")
+    retried = result()
+    retried["ResponseMetadata"]["RetryAttempts"] = retries
+    with Stubber(client) as stub:
+        stub.add_response("converse", retried, params())
+        client.converse(**params())
+    assert spans(exporter)[0].attributes.get("http.request.resend_count") == expected
+
+
+def test_converse_error_after_retries(telemetry, client):
+    exporter = enable(telemetry, "bedrock")
+    with Stubber(client) as stub:
+        stub.add_client_error(
+            "converse",
+            service_error_code="ThrottlingException",
+            http_status_code=429,
+            expected_params=params(),
+            response_meta={"RetryAttempts": 3},
+        )
+        with pytest.raises(ClientError):
+            client.converse(**params())
+    attrs = spans(exporter)[0].attributes
+    assert attrs["http.response.status_code"] == 429
+    assert attrs["http.request.resend_count"] == 3
+
+
+def test_converse_stream_retry_count(telemetry, client, monkeypatch):
+    exporter = enable(telemetry, "bedrock")
+    _, retried = stream_response(
+        client, monkeypatch, [frame("messageStop", {"stopReason": "end_turn"})]
+    )
+    retried["ResponseMetadata"]["RetryAttempts"] = 1
+    actual = client.converse_stream(**params())
+    list(actual["stream"])
+    actual["stream"].close()
+    assert spans(exporter)[0].attributes["http.request.resend_count"] == 1
 
 
 def test_unrelated_aws_calls_untouched(telemetry, client):

@@ -189,7 +189,13 @@ def wrapper(
     manager=None,
     positional=(),
     stand_down_when=None,
+    failure=None,
 ):
+    def fail(op, error):
+        if failure is not None:
+            safe(failure, op, error)
+        op.end(error)
+
     def bypass():
         rt = _runtime.current()
         return (
@@ -212,7 +218,7 @@ def wrapper(
                     result = await wrapped(*args, **kwargs)
                 return finish(op, result)
             except BaseException as error:
-                op.end(error)
+                fail(op, error)
                 raise
 
         return call
@@ -228,7 +234,7 @@ def wrapper(
                 result = wrapped(*args, **kwargs)
             return finish(op, result)
         except BaseException as error:
-            op.end(error)
+            fail(op, error)
             raise
 
     return call

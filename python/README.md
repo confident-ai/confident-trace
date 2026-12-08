@@ -382,7 +382,10 @@ Provider calls record these on their own where the provider reports them: a fail
 call sets `http.response.status_code` when the error carries an integer `status_code`
 (never its message), a JSON-schema output request writes the schema while content
 capture is on and it fits `max_content_bytes`, and Bedrock calls with a configured
-guardrail set `confident.span.guardrail_blocked`.
+guardrail set `confident.span.guardrail_blocked`. Bedrock calls, and LiteLLM Router
+calls that are not streamed, set `http.request.resend_count` when the SDK retried,
+whether the call then succeeded or failed; a failed Bedrock call also takes its
+`http.response.status_code` from the error's response metadata.
 
 ## LiteLLM
 
