@@ -849,6 +849,22 @@ infers a level for spans that never set one. The value exports as
 withSpan({ name: 'handle-request', level: 'info' }, () => agent.run(message));
 ```
 
+## Reliability fields
+
+`updateSpan` (and the `withSpan` and `span` options) accept two fields on any span:
+`retryCount`, a nonnegative integer exported as `http.request.resend_count`, and
+`guardrailBlocked`, a boolean exported as `confident.span.guardrail_blocked`. On LLM
+spans (`type: 'llm'` or an instrumented model span) they also accept `fallback`, a
+boolean exported as `confident.llm.fallback`, and `structuredOutputSchema`, a JSON
+string or object exported as the JSON string `confident.llm.structured_output_schema`.
+Wrong types throw a `TypeError`.
+
+Provider integrations also record the requested JSON schema automatically (OpenAI
+`response_format` and Responses `text.format`, Anthropic `output_format`, Google GenAI
+`responseJsonSchema`/`responseSchema`). It is omitted when content capture is off or
+when it exceeds `maxContentBytes`. A failed provider call records `error.type` as the
+error class name and `http.response.status_code` when the error carries an HTTP `status`.
+
 ## LiteLLM proxy
 
 Use the existing OpenAI SDK instrumentation with the exact LiteLLM client base URL:

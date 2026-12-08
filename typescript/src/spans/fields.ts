@@ -21,6 +21,9 @@ export interface LlmFields {
   /** USD per token, not per million tokens. */
   costPerInputToken?: number;
   costPerOutputToken?: number;
+  fallback?: boolean;
+  /** A JSON Schema object is exported as a JSON string. */
+  structuredOutputSchema?: string | Record<string, unknown>;
 }
 export const llmAttributes: Record<string, string> = {
   model: 'gen_ai.request.model',
@@ -29,6 +32,8 @@ export const llmAttributes: Record<string, string> = {
   outputTokenCount: 'gen_ai.usage.output_tokens',
   costPerInputToken: 'confident.llm.cost_per_input_token',
   costPerOutputToken: 'confident.llm.cost_per_output_token',
+  fallback: 'confident.llm.fallback',
+  structuredOutputSchema: 'confident.llm.structured_output_schema',
 };
 // Structured trace entities emit one dotted OTEL attribute per field.
 export const entityConfig = {
@@ -81,6 +86,15 @@ export function validateFields(fields: object): void {
     if (key === 'model' || key === 'provider') {
       if (typeof value !== 'string')
         throw new TypeError(key + ' must be a string');
+    } else if (key === 'fallback') {
+      if (typeof value !== 'boolean')
+        throw new TypeError(key + ' must be a boolean');
+    } else if (key === 'structuredOutputSchema') {
+      if (
+        typeof value !== 'string' &&
+        (!value || typeof value !== 'object' || Array.isArray(value))
+      )
+        throw new TypeError(key + ' must be a string or an object');
     } else if (
       typeof value !== 'number' ||
       !Number.isFinite(value) ||
@@ -97,7 +111,10 @@ export function applyLlmFields(span: Span, fields: LlmFields): void {
   if (!span.isRecording()) return;
   for (const [key, value] of Object.entries(fields)) {
     if (value !== undefined && llmAttributes[key])
-      span.setAttribute(llmAttributes[key]!, value);
+      span.setAttribute(
+        llmAttributes[key]!,
+        typeof value === 'object' ? JSON.stringify(value) : value,
+      );
   }
 }
 export function applyEntityFields(

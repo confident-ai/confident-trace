@@ -91,6 +91,7 @@ function google() {
   instrumentGoogleGenAI(client);
   return client;
 }
+const schema = { type: 'object', properties: { a: { type: 'string' } } };
 const chat = {
   id: 'chat-1',
   model: 'test-model',
@@ -676,4 +677,136 @@ it('preserves initialization privacy when only a content limit is overridden', a
   instrument([[target, 'create']], 'openai', { maxContentBytes: 512 });
   await target.create();
   expect(attrs()['gen_ai.output.messages']).toBeUndefined();
+});
+
+it.each([
+  [
+    'chat',
+    () =>
+      openai().chat.completions.create({
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'Hi' }],
+        response_format: {
+          type: 'json_schema',
+          json_schema: { name: 'out', schema },
+        },
+      }),
+  ],
+  [
+    'responses',
+    () =>
+      openai().responses.create({
+        model: 'test-model',
+        input: 'Hi',
+        text: { format: { type: 'json_schema', name: 'out', schema } },
+      }),
+  ],
+  [
+    'anthropic',
+    () =>
+      anthropic().messages.create({
+        model: 'test-model',
+        max_tokens: 12,
+        messages: [{ role: 'user', content: 'Hi' }],
+        output_format: { type: 'json_schema', schema },
+      } as never),
+  ],
+  [
+    'google responseJsonSchema',
+    () =>
+      google().models.generateContent({
+        model: 'test-model',
+        contents: 'Hi',
+        config: { responseJsonSchema: schema },
+      }),
+  ],
+  [
+    'google responseSchema',
+    () =>
+      google().models.generateContent({
+        model: 'test-model',
+        contents: 'Hi',
+        config: { responseSchema: schema as never },
+      }),
+  ],
+] as const)('captures the requested %s output schema', async (name, call) => {
+  body = {
+    chat,
+    responses: response,
+    anthropic: message,
+    google: generated,
+  }[name.split(' ')[0] as 'chat' | 'responses' | 'anthropic' | 'google'];
+  await call();
+  expect(attrs()['confident.llm.structured_output_schema']).toBe(
+    JSON.stringify(schema),
+  );
+});
+it('omits the output schema without content capture or over the byte limit', async () => {
+  const { ContentPolicy } = await import('@/content/policy');
+  body = chat;
+  const request = {
+    model: 'test-model',
+    messages: [{ role: 'user' as const, content: 'Hi' }],
+    response_format: {
+      type: 'json_schema' as const,
+      json_schema: { name: 'out', schema },
+    },
+  };
+  state.policy = new ContentPolicy({ captureContent: false });
+  await openai().chat.completions.create(request);
+  state.policy = new ContentPolicy({
+    maxContentBytes: 64,
+  });
+  await openai().chat.completions.create({
+    ...request,
+    response_format: {
+      type: 'json_schema',
+      json_schema: {
+        name: 'out',
+        schema: { type: 'object', description: 'x'.repeat(200) },
+      },
+    },
+  });
+  const spans = exporter.getFinishedSpans();
+  expect(spans).toHaveLength(2);
+  for (const span of spans)
+    expect(
+      span.attributes['confident.llm.structured_output_schema'],
+    ).toBeUndefined();
+});
+it('records the error class and HTTP status of a failed provider call', async () => {
+  status = 429;
+  body = { error: { message: 'secret', type: 'rate_limit_error' } };
+  await expect(
+    openai().chat.completions.create({
+      model: 'test-model',
+      messages: [{ role: 'user', content: 'secret' }],
+    }),
+  ).rejects.toThrow();
+  const span = exporter.getFinishedSpans()[0]!;
+  expect(span.attributes['error.type']).toBe('RateLimitError');
+  expect(span.attributes['http.response.status_code']).toBe(429);
+  expect(JSON.stringify(span.attributes)).not.toContain('secret');
+});
+it('keeps provider_error for non-Error throws and bare Errors, and omits a missing status', async () => {
+  class Named extends Error {
+    status = 'bad';
+  }
+  const failures: unknown[] = ['boom', new Named('x'), new Error('aborted')];
+  for (const failure of failures) {
+    const target = {
+      create: async () => {
+        throw failure;
+      },
+    };
+    const undo = instrument([[target, 'create']], 'openai');
+    await expect(target.create()).rejects.toBe(failure);
+    undo();
+  }
+  const [plain, named, bare] = exporter.getFinishedSpans();
+  expect(plain!.attributes['error.type']).toBe('provider_error');
+  expect(named!.attributes['error.type']).toBe('Named');
+  expect(bare!.attributes['error.type']).toBe('provider_error');
+  expect(plain!.attributes['http.response.status_code']).toBeUndefined();
+  expect(named!.attributes['http.response.status_code']).toBeUndefined();
 });
