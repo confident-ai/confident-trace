@@ -16,6 +16,7 @@ from .._shared.extraction import (
     sequence,
     string,
 )
+from .._shared.structured_output import format_schema, record
 
 
 def media_part(block):
@@ -159,7 +160,12 @@ def request(op, kwargs):
         stop = [stop]
     if type(stop) in (list, tuple) and all((type(v) is str for v in stop)):
         safe(op.span.set_attribute, ai.GEN_AI_REQUEST_STOP_SEQUENCES, stop[:128])
-    fmt = get(config, "response_format", get(get(config, "text"), "format"))
+    fmt = get(
+        config,
+        "response_format",
+        get(config, "output_format", get(get(config, "text"), "format")),
+    )
+    record(op, format_schema(fmt))
     fmt = get(fmt, "type")
     mime = get(config, "response_mime_type")
     if fmt in ("json_object", "json_schema") or mime == "application/json":

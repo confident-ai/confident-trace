@@ -160,3 +160,27 @@ async def test_anthropic_async_create_stream(telemetry):
     output = json.loads(captured[0].attributes["gen_ai.output.messages"])
     assert output[0]["parts"][0]["content"] == "hello"
     assert output[0]["finish_reason"] == "stop"
+
+
+def test_anthropic_error_status_code_is_recorded_without_the_message(telemetry):
+    from anthropic import Anthropic, AuthenticationError, _base_client
+
+    httpx = getattr(_base_client, "httpx2", None) or _base_client.httpx
+    exporter = enable(telemetry, "anthropic")
+    body = {
+        "type": "error",
+        "error": {"type": "authentication_error", "message": "secret"},
+    }
+    with Anthropic(
+        api_key="test",
+        max_retries=0,
+        http_client=httpx.Client(
+            transport=httpx.MockTransport(lambda r: httpx.Response(401, json=body))
+        ),
+    ) as client:
+        with pytest.raises(AuthenticationError):
+            client.messages.create(model="claude-test", messages=[], max_tokens=5)
+    attrs = spans(exporter)[0].attributes
+    assert attrs["error.type"] == "AuthenticationError"
+    assert attrs["http.response.status_code"] == 401
+    assert "secret" not in str(attrs)

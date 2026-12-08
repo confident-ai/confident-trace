@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased — Reliability and structured output fields
+
+- Python and TypeScript: a provider call that fails records the error's HTTP status
+  as `http.response.status_code`. TypeScript now sets `error.type` to the
+  provider's error class (`RateLimitError`, say) instead of `provider_error`, as
+  Python already did, so rate limits, server errors and timeouts can be told apart.
+- Python and TypeScript: a request that asks for JSON-schema output records the
+  schema as `confident.llm.structured_output_schema` while content capture is on.
+- Python: a Bedrock call with a guardrail records `confident.span.guardrail_blocked`,
+  `true` when the guardrail intervened.
+- Python: Bedrock calls record Botocore's retry count as `http.request.resend_count`,
+  and a failed call records its HTTP status from the error's response metadata.
+  Non-streamed LiteLLM Router calls record the router's retry count, both when the
+  call succeeds and when its retries run out.
+- Python and TypeScript: `update_span` / `updateSpan` accept `retry_count` /
+  `retryCount` (exported as `http.request.resend_count`) and `guardrail_blocked` /
+  `guardrailBlocked` on any span, and `fallback` and `structured_output_schema` /
+  `structuredOutputSchema` on LLM spans.
+
 ## Unreleased — Span levels
 
 - Python and TypeScript: spans accept a `level` of `debug` or `info`, exported as

@@ -263,6 +263,33 @@ export class Capture {
     this.content(S.ATTR_GEN_AI_OUTPUT_MESSAGES, value);
     if (this.entry) this.content(S.ATTR_CONFIDENT_TRACE_OUTPUT, value);
   }
+  /** Requested JSON Schema, kept whole or omitted: a truncated schema is invalid. */
+  private schema(config: unknown) {
+    if (!this.policy.enabled) return;
+    const format = get(config, 'response_format');
+    const textFormat = get(get(config, 'text'), 'format');
+    const outputFormat = get(config, 'output_format');
+    const schema =
+      get(format, 'type') === 'json_schema'
+        ? get(get(format, 'json_schema'), 'schema')
+        : get(textFormat, 'type') === 'json_schema'
+          ? get(textFormat, 'schema')
+          : get(outputFormat, 'type') === 'json_schema'
+            ? get(outputFormat, 'schema')
+            : (get(config, 'responseJsonSchema') ??
+              get(config, 'responseSchema'));
+    if (!schema || typeof schema !== 'object') return;
+    try {
+      const encoded = JSON.stringify(schema);
+      if (Buffer.byteLength(encoded) <= this.policy.maxBytes)
+        this.span.setAttribute(
+          S.ATTR_CONFIDENT_LLM_STRUCTURED_OUTPUT_SCHEMA,
+          encoded,
+        );
+    } catch {
+      /* An unserializable schema is omitted. */
+    }
+  }
   request(value: unknown) {
     this.set(S.ATTR_GEN_AI_REQUEST_MODEL, get(value, 'model'));
     const config =
@@ -314,6 +341,7 @@ export class Capture {
             ? 'text'
             : undefined),
     );
+    this.schema(config);
     if (!this.policy.enabled) return;
     const raw =
       get(value, 'messages') ??

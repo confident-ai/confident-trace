@@ -241,8 +241,50 @@ def test_bedrock_error_and_patch_ownership(telemetry, client):
     attrs = spans(exporter)[0].attributes
     assert "error.type" in attrs
     assert "private" not in str(attrs)
+    assert attrs["http.response.status_code"] == 400
+    assert "http.request.resend_count" not in attrs
     ct.shutdown()
     assert vars(BaseClient)["_make_api_call"] is original
+
+
+@pytest.mark.parametrize("retries,expected", [(2, 2), (0, None)])
+def test_converse_retry_count(telemetry, client, retries, expected):
+    exporter = enable(telemetry, "bedrock")
+    retried = result()
+    retried["ResponseMetadata"]["RetryAttempts"] = retries
+    with Stubber(client) as stub:
+        stub.add_response("converse", retried, params())
+        client.converse(**params())
+    assert spans(exporter)[0].attributes.get("http.request.resend_count") == expected
+
+
+def test_converse_error_after_retries(telemetry, client):
+    exporter = enable(telemetry, "bedrock")
+    with Stubber(client) as stub:
+        stub.add_client_error(
+            "converse",
+            service_error_code="ThrottlingException",
+            http_status_code=429,
+            expected_params=params(),
+            response_meta={"RetryAttempts": 3},
+        )
+        with pytest.raises(ClientError):
+            client.converse(**params())
+    attrs = spans(exporter)[0].attributes
+    assert attrs["http.response.status_code"] == 429
+    assert attrs["http.request.resend_count"] == 3
+
+
+def test_converse_stream_retry_count(telemetry, client, monkeypatch):
+    exporter = enable(telemetry, "bedrock")
+    _, retried = stream_response(
+        client, monkeypatch, [frame("messageStop", {"stopReason": "end_turn"})]
+    )
+    retried["ResponseMetadata"]["RetryAttempts"] = 1
+    actual = client.converse_stream(**params())
+    list(actual["stream"])
+    actual["stream"].close()
+    assert spans(exporter)[0].attributes["http.request.resend_count"] == 1
 
 
 def test_unrelated_aws_calls_untouched(telemetry, client):
@@ -341,3 +383,66 @@ def test_bedrock_content_policy(telemetry, client, policy):
     assert ai.GEN_AI_INPUT_MESSAGES not in attrs
     assert ai.GEN_AI_OUTPUT_MESSAGES not in attrs
     assert attrs[ai.GEN_AI_USAGE_OUTPUT_TOKENS] == 2
+
+
+GUARDRAIL = {"guardrailIdentifier": "gr-1", "guardrailVersion": "1"}
+
+
+@pytest.mark.parametrize(
+    "configured,stop_reason,expected",
+    [
+        (True, "guardrail_intervened", True),
+        (True, "end_turn", False),
+        (False, "guardrail_intervened", None),
+    ],
+)
+def test_converse_guardrail_blocked(
+    telemetry, client, configured, stop_reason, expected
+):
+    exporter = enable(telemetry, "bedrock")
+    request_params = params()
+    if configured:
+        request_params["guardrailConfig"] = GUARDRAIL
+    with Stubber(client) as stub:
+        stub.add_response(
+            "converse", {**result(), "stopReason": stop_reason}, request_params
+        )
+        client.converse(**request_params)
+    attrs = spans(exporter)[0].attributes
+    assert attrs.get("confident.span.guardrail_blocked") is expected
+
+
+@pytest.mark.parametrize(
+    "stop_reason,expected",
+    [("guardrail_intervened", True), ("end_turn", False)],
+)
+def test_converse_stream_guardrail_blocked(
+    telemetry, client, monkeypatch, stop_reason, expected
+):
+    exporter = enable(telemetry, "bedrock")
+    raw, expected_result = stream_response(
+        client,
+        monkeypatch,
+        [frame("messageStop", {"stopReason": stop_reason})],
+    )
+    actual = client.converse_stream(**params(), guardrailConfig=GUARDRAIL)
+    assert len(list(actual["stream"])) == 1
+    actual["stream"].close()
+    attrs = spans(exporter)[0].attributes
+    assert attrs["confident.span.guardrail_blocked"] is expected
+    assert raw.closed
+
+
+def test_converse_stream_without_guardrail_has_no_blocked_flag(
+    telemetry, client, monkeypatch
+):
+    exporter = enable(telemetry, "bedrock")
+    stream_response(
+        client,
+        monkeypatch,
+        [frame("messageStop", {"stopReason": "guardrail_intervened"})],
+    )
+    actual = client.converse_stream(**params())
+    list(actual["stream"])
+    actual["stream"].close()
+    assert "confident.span.guardrail_blocked" not in spans(exporter)[0].attributes

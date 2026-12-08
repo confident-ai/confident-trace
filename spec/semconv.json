@@ -8,6 +8,7 @@
     "ATTR_CONFIDENT_SPAN_CONTEXT": "confident.span.context",
     "ATTR_CONFIDENT_SPAN_EXPECTED_OUTPUT": "confident.span.expected_output",
     "ATTR_CONFIDENT_SPAN_EXPECTED_TOOLS": "confident.span.expected_tools",
+    "ATTR_CONFIDENT_SPAN_GUARDRAIL_BLOCKED": "confident.span.guardrail_blocked",
     "ATTR_CONFIDENT_SPAN_INPUT": "confident.span.input",
     "ATTR_CONFIDENT_SPAN_INTEGRATION": "confident.span.integration",
     "ATTR_CONFIDENT_SPAN_LEVEL": "confident.span.level",
@@ -41,6 +42,8 @@
     "ATTR_CONFIDENT_CUSTOMER_ID": "confident.trace.customer.id",
     "ATTR_CONFIDENT_CUSTOMER_NAME": "confident.trace.customer.name",
     "ATTR_ERROR_TYPE": "error.type",
+    "ATTR_HTTP_REQUEST_RESEND_COUNT": "http.request.resend_count",
+    "ATTR_HTTP_RESPONSE_STATUS_CODE": "http.response.status_code",
     "ATTR_GEN_AI_INPUT_MESSAGES": "gen_ai.input.messages",
     "ATTR_GEN_AI_OPERATION_NAME": "gen_ai.operation.name",
     "ATTR_GEN_AI_OUTPUT_MESSAGES": "gen_ai.output.messages",
@@ -67,6 +70,8 @@
     "ATTR_CONFIDENT_TRACE_TEST_CASE_ID": "confident.trace.test_case_id",
     "ATTR_CONFIDENT_LLM_COST_PER_INPUT_TOKEN": "confident.llm.cost_per_input_token",
     "ATTR_CONFIDENT_LLM_COST_PER_OUTPUT_TOKEN": "confident.llm.cost_per_output_token",
+    "ATTR_CONFIDENT_LLM_FALLBACK": "confident.llm.fallback",
+    "ATTR_CONFIDENT_LLM_STRUCTURED_OUTPUT_SCHEMA": "confident.llm.structured_output_schema",
     "ATTR_CONFIDENT_GATEWAY_NAME": "confident.gateway.name"
   },
   "integrations": {

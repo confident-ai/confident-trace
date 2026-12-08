@@ -98,7 +98,14 @@ _TRACE = (
     | {"test_case_id"}
     | set(confident.TRACE_ENTITY_FIELDS)
 )
-_SPAN = _CONTENT | {"name", "metric_collection", "level"}
+_SPAN = _CONTENT | {
+    "name",
+    "metric_collection",
+    "level",
+    "guardrail_blocked",
+    "retry_count",
+}
+_NATIVE = {"guardrail_blocked": bool, "retry_count": int}
 _WRITES = WeakKeyDictionary()
 _ENTITY_KEYS = {
     "thread": frozenset(("id", "tags", "metadata")),
@@ -116,7 +123,13 @@ _LLM = {
     "output_token_count": ai.GEN_AI_USAGE_OUTPUT_TOKENS,
     "cost_per_input_token": confident.LLM_COST_PER_INPUT_TOKEN,
     "cost_per_output_token": confident.LLM_COST_PER_OUTPUT_TOKEN,
+    "fallback": confident.LLM_FALLBACK,
+    "structured_output_schema": confident.LLM_STRUCTURED_OUTPUT_SCHEMA,
 }
+
+
+def _schema_text(value):
+    return value if type(value) is str else json.dumps(value)
 
 
 def validate(values, allowed):
@@ -125,6 +138,12 @@ def validate(values, allowed):
         raise TypeError("Unknown tracing fields: " + ", ".join(sorted(unknown)))
     if values.get("level") is not None and values["level"] not in _LEVELS:
         raise ValueError("level accepts debug or info")
+    if "guardrail_blocked" in values and type(values["guardrail_blocked"]) is not bool:
+        raise TypeError("guardrail_blocked must be a boolean")
+    if "retry_count" in values and (
+        type(values["retry_count"]) is not int or values["retry_count"] < 0
+    ):
+        raise ValueError("retry_count must be a nonnegative integer")
     for entity, accepted in _ENTITY_KEYS.items():
         value = values.get(entity)
         if value is None:
@@ -151,6 +170,13 @@ def validate(values, allowed):
         if key in ("model", "provider"):
             if not isinstance(value, str):
                 raise TypeError(key + " must be a string")
+        elif key == "fallback":
+            if type(value) is not bool:
+                raise TypeError(key + " must be a boolean")
+        elif key == "structured_output_schema":
+            if type(value) not in (str, dict):
+                raise TypeError(key + " must be a string or dict")
+            _schema_text(value)
         elif key.endswith("token_count"):
             if type(value) is not int or value < 0:
                 raise ValueError(key + " must be a nonnegative integer")
@@ -219,6 +245,9 @@ def fields(span, values, *, scope="trace", only_unset=False):
         elif key == "tags":
             if type(value) in (list, tuple) and all(type(v) is str for v in value):
                 safe(span.set_attribute, attr, value[:128])
+        elif key in _NATIVE:
+            if type(value) is _NATIVE[key] and value >= 0:
+                safe(span.set_attribute, attr, value)
         elif type(value) is str:
             safe(span.set_attribute, attr, value[:4096])
             if (
@@ -302,7 +331,11 @@ def _llm_fields(span, values):
     if span.is_recording():
         for key, value in values.items():
             if key in _LLM:
-                safe(span.set_attribute, _LLM[key], value)
+                safe(
+                    span.set_attribute,
+                    _LLM[key],
+                    _schema_text(value) if key == "structured_output_schema" else value,
+                )
 
 
 _warned_llm_targets: set[str] = set()
@@ -457,6 +490,13 @@ class Operation:
             # Exception messages/tracebacks can contain credentials and content.
             safe(self.span.set_attribute, ai.ERROR_TYPE, type(error).__name__)
             safe(self.span.set_status, Status(StatusCode.ERROR, type(error).__name__))
+            status = safe(getattr, error, "status_code", None)
+            if type(status) is int:
+                safe(
+                    self.span.set_attribute,
+                    confident.HTTP_RESPONSE_STATUS_CODE,
+                    status,
+                )
         safe(self.span.end)
 
 

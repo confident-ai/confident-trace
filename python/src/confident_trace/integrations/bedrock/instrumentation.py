@@ -11,7 +11,7 @@ from ..._core.safety import safe
 from ..._core.spans import Operation
 from ..._semconv import genai_v1_41_0 as ai
 from .._shared.patching import install_targets
-from .extraction import request, response
+from .extraction import failure, request, response
 from .streaming import EventStream
 
 
@@ -65,6 +65,7 @@ def wrapper(wrapped, instance, args, kwargs):
         with op.active():
             result = wrapped(*args, **kwargs)
     except BaseException as error:
+        safe(failure, op, error)
         op.end(error)
         raise
     try:

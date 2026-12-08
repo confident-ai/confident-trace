@@ -72,6 +72,10 @@ of the application. `confident.span.content_truncated` marks accumulator overflo
 | confident.span.content_truncated | boolean |
 | confident.span.attachments | JSON object string: marker id to attachment |
 | confident.span.level | string: `debug` or `info` |
+| confident.span.guardrail_blocked | boolean |
+| confident.llm.fallback | boolean |
+| confident.llm.structured_output_schema | JSON string, the schema as the request sent it |
+| http.response.status_code / http.request.resend_count | integer |
 
 Custom content fields (`confident.trace.*` and `confident.span.*` input, output,
 metadata, and the other content fields) may carry image and PDF markers,
@@ -131,6 +135,29 @@ database, messaging), `info` for application spans that carry no AI data. Spans
 without a level are evaluated as usual. The SDK writes the attribute only when the
 application sets it; receivers infer a level for spans that do not carry one.
 Receivers ignore unknown values.
+
+## Reliability and structured output
+
+A provider call that fails sets `error.type` to the provider's exception class name
+(for example `RateLimitError`), never its message, and `http.response.status_code`
+when the error carries an integer HTTP status. A request that asks for JSON-schema
+output writes the schema as `confident.llm.structured_output_schema` while content
+capture is enabled; a schema larger than the content byte limit is omitted, never
+truncated. Bedrock calls with a configured guardrail write
+`confident.span.guardrail_blocked`: `true` when the model stopped with
+`guardrail_intervened`, `false` otherwise.
+
+Python Bedrock calls write `http.request.resend_count` from Botocore's
+`ResponseMetadata.RetryAttempts` when it is above zero, on a response and on a
+`ClientError`, and a failed call takes `http.response.status_code` from the same
+metadata. Non-streamed Python LiteLLM Router calls write it from
+`x-litellm-attempted-retries` on a response, and from the retries the router stamps
+on the error (`num_retries`, beside `max_retries`) once they run out; streamed calls
+write neither, so a retry success rate never counts only failures.
+`confident.llm.fallback` has no provider source. Applications can set these on the
+active span: `retry_count`/`retryCount` and `guardrail_blocked`/`guardrailBlocked`
+on any span, `fallback` and `structured_output_schema`/`structuredOutputSchema` on
+LLM spans.
 
 ## Receiver handoff (implemented separately)
 

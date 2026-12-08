@@ -76,6 +76,8 @@ export type SpanOptions = SpanFields &
     attributes?: Attributes;
     tracer?: Tracer;
     level?: SpanLevel;
+    retryCount?: number;
+    guardrailBlocked?: boolean;
   } & (
     | ({ type: 'llm' } & LlmFields)
     | ({ type?: Exclude<SpanType, 'llm'> } & { [K in keyof LlmFields]?: never })
@@ -136,6 +138,8 @@ const spanOptions = new Set([
   'type',
   'attributes',
   'level',
+  'retryCount',
+  'guardrailBlocked',
 ]);
 const turnOptions = new Set([...traceFields, ...configuration, 'previous']);
 const entryKey = createContextKey('confident-trace.entry-operation');
@@ -171,6 +175,20 @@ function validate(options: object, allowed: Set<string>): void {
     (typeof options.level !== 'string' || !levels.includes(options.level))
   )
     throw new TypeError(`Unsupported span level: ${String(options.level)}`);
+  if (
+    'retryCount' in options &&
+    options.retryCount !== undefined &&
+    (typeof options.retryCount !== 'number' ||
+      !Number.isSafeInteger(options.retryCount) ||
+      options.retryCount < 0)
+  )
+    throw new TypeError('retryCount must be a nonnegative integer');
+  if (
+    'guardrailBlocked' in options &&
+    options.guardrailBlocked !== undefined &&
+    typeof options.guardrailBlocked !== 'boolean'
+  )
+    throw new TypeError('guardrailBlocked must be a boolean');
 }
 function role(options: SpanOptions): SpanType {
   const value =
@@ -353,11 +371,22 @@ function update(
 }
 /** Update the active OTel span. Explicit fields override automatic capture. */
 export function updateSpan(
-  fields: SpanFields & LlmFields & { level?: SpanLevel },
+  fields: SpanFields &
+    LlmFields & {
+      level?: SpanLevel;
+      retryCount?: number;
+      guardrailBlocked?: boolean;
+    },
 ): void {
   validate(
     fields,
-    new Set([...spanFields, ...Object.keys(llmAttributes), 'level']),
+    new Set([
+      ...spanFields,
+      ...Object.keys(llmAttributes),
+      'level',
+      'retryCount',
+      'guardrailBlocked',
+    ]),
   );
   update(fields, 'span');
   if (isDisabled()) return;
@@ -367,6 +396,20 @@ export function updateSpan(
   if (fields.level !== undefined && current.isRecording())
     safe(() =>
       current.setAttribute(S.ATTR_CONFIDENT_SPAN_LEVEL, fields.level!),
+    );
+  if (fields.retryCount !== undefined && current.isRecording())
+    safe(() =>
+      current.setAttribute(
+        S.ATTR_HTTP_REQUEST_RESEND_COUNT,
+        fields.retryCount!,
+      ),
+    );
+  if (fields.guardrailBlocked !== undefined && current.isRecording())
+    safe(() =>
+      current.setAttribute(
+        S.ATTR_CONFIDENT_SPAN_GUARDRAIL_BLOCKED,
+        fields.guardrailBlocked!,
+      ),
     );
 }
 /** Update the package entry span, or the current OTel span if there is no entry. */
@@ -508,6 +551,14 @@ class Operation {
       [S.ATTR_CONFIDENT_SPAN_TYPE]: role(options),
       ...(options.level !== undefined
         ? { [S.ATTR_CONFIDENT_SPAN_LEVEL]: options.level }
+        : {}),
+      ...(options.retryCount !== undefined
+        ? { [S.ATTR_HTTP_REQUEST_RESEND_COUNT]: options.retryCount }
+        : {}),
+      ...(options.guardrailBlocked !== undefined
+        ? {
+            [S.ATTR_CONFIDENT_SPAN_GUARDRAIL_BLOCKED]: options.guardrailBlocked,
+          }
         : {}),
     };
     if (role(options) === 'tool')

@@ -446,6 +446,100 @@ it.each(['warn', 'INFO', 1])('rejects span level %s', (level) => {
   ).toThrow(TypeError);
 });
 
+it('writes retry count and guardrail blocked on any span', async () => {
+  api.withSpan(
+    { name: 'wrapper', retryCount: 0, guardrailBlocked: false },
+    () => {
+      api.withSpan({ name: 'request' }, () => {
+        api.updateSpan({ retryCount: 2, guardrailBlocked: true });
+      });
+      api.withSpan({ name: 'step' }, () => {});
+    },
+  );
+  const result = await rows();
+  expect(result.wrapper!.attributes).toMatchObject({
+    'http.request.resend_count': 0,
+    'confident.span.guardrail_blocked': false,
+  });
+  expect(result.request!.attributes).toMatchObject({
+    'http.request.resend_count': 2,
+    'confident.span.guardrail_blocked': true,
+  });
+  expect(result.step!.attributes['http.request.resend_count']).toBeUndefined();
+  expect(
+    result.step!.attributes['confident.span.guardrail_blocked'],
+  ).toBeUndefined();
+});
+
+it.each([-1, 1.5, NaN, '2'])('rejects retry count %s', (retryCount) => {
+  const options = { name: 'step', retryCount } as unknown as SpanOptions;
+  expect(() => api.withSpan(options, () => {})).toThrow(TypeError);
+  expect(() =>
+    api.updateSpan({ retryCount } as unknown as Parameters<
+      typeof api.updateSpan
+    >[0]),
+  ).toThrow(TypeError);
+});
+
+it.each(['true', 1])('rejects guardrail blocked %s', (guardrailBlocked) => {
+  const options = { name: 'step', guardrailBlocked } as unknown as SpanOptions;
+  expect(() => api.withSpan(options, () => {})).toThrow(TypeError);
+  expect(() =>
+    api.updateSpan({ guardrailBlocked } as unknown as Parameters<
+      typeof api.updateSpan
+    >[0]),
+  ).toThrow(TypeError);
+});
+
+it('writes fallback and structured output schema on LLM spans only', async () => {
+  const schema = { type: 'object', properties: { a: { type: 'string' } } };
+  api.withSpan({ name: 'llm', type: 'llm', fallback: true }, () => {
+    api.updateSpan({ structuredOutputSchema: schema });
+  });
+  api.withSpan(
+    { name: 'text', type: 'llm', structuredOutputSchema: '{"type":"string"}' },
+    () => {},
+  );
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  api.withSpan({ name: 'tool', type: 'tool' }, () => {
+    api.updateSpan({ fallback: true, structuredOutputSchema: schema });
+  });
+  warn.mockRestore();
+  const result = await rows();
+  expect(result.llm!.attributes['confident.llm.fallback']).toBe(true);
+  expect(result.llm!.attributes['confident.llm.structured_output_schema']).toBe(
+    JSON.stringify(schema),
+  );
+  expect(
+    result.text!.attributes['confident.llm.structured_output_schema'],
+  ).toBe('{"type":"string"}');
+  expect(result.tool!.attributes['confident.llm.fallback']).toBeUndefined();
+  expect(
+    result.tool!.attributes['confident.llm.structured_output_schema'],
+  ).toBeUndefined();
+  expect(() =>
+    api.withSpan(
+      { name: 'bad', fallback: true } as unknown as SpanOptions,
+      () => {},
+    ),
+  ).toThrow(TypeError);
+});
+
+it.each([
+  ['fallback', 'yes'],
+  ['structuredOutputSchema', 1],
+  ['structuredOutputSchema', [1]],
+  ['structuredOutputSchema', null],
+])('rejects LLM field %s=%s', (key, value) => {
+  const fields = { [key]: value } as unknown as Parameters<
+    typeof api.updateSpan
+  >[0];
+  expect(() => api.updateSpan(fields)).toThrow(TypeError);
+  expect(() =>
+    api.withSpan({ name: 'llm', type: 'llm', ...fields }, () => {}),
+  ).toThrow(TypeError);
+});
+
 it('keeps span level off trace fields', () => {
   expect(() =>
     api.updateTrace({ level: 'info' } as unknown as PublicApi.TraceFields),

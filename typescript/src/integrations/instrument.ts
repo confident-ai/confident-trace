@@ -31,6 +31,12 @@ function safe(fn: () => void) {
   }
 }
 
+function errorType(error: unknown): string {
+  const name =
+    error instanceof Error ? error.constructor.name || error.name : '';
+  return name && name !== 'Error' ? name : 'provider_error';
+}
+
 export function instrument(
   targets: [object, string][],
   provider: Provider,
@@ -146,7 +152,10 @@ export function instrument(
             if (error !== undefined) {
               // Error messages can contain request bodies and secrets.
               span.setStatus({ code: SpanStatusCode.ERROR });
-              span.setAttribute(S.ATTR_ERROR_TYPE, 'provider_error');
+              span.setAttribute(S.ATTR_ERROR_TYPE, errorType(error));
+              const status = get(error, 'status');
+              if (typeof status === 'number' && Number.isInteger(status))
+                span.setAttribute(S.ATTR_HTTP_RESPONSE_STATUS_CODE, status);
             }
           });
           for (const cleanup of cleanups) safe(cleanup);
