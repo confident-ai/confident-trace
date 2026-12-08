@@ -103,6 +103,11 @@ PROJECT_CONTEXT_KEY = "confident_trace.project"
 SUPPRESS_CONTEXT_KEY = "confident_trace.suppressed"
 LLM_COST_PER_INPUT_TOKEN = "confident.llm.cost_per_input_token"
 LLM_COST_PER_OUTPUT_TOKEN = "confident.llm.cost_per_output_token"
+LLM_FALLBACK = "confident.llm.fallback"
+LLM_STRUCTURED_OUTPUT_SCHEMA = "confident.llm.structured_output_schema"
+SPAN_GUARDRAIL_BLOCKED = "confident.span.guardrail_blocked"
+HTTP_RESPONSE_STATUS_CODE = "http.response.status_code"
+HTTP_REQUEST_RESEND_COUNT = "http.request.resend_count"
 CONTENT_FIELDS = frozenset(
     (
         "input",
@@ -118,6 +123,8 @@ CONTENT_FIELDS = frozenset(
 SPAN_FIELDS = {key: f"confident.span.{key}" for key in CONTENT_FIELDS}
 SPAN_FIELDS["metric_collection"] = "confident.span.metric_collection"
 SPAN_FIELDS["level"] = "confident.span.level"
+SPAN_FIELDS["guardrail_blocked"] = SPAN_GUARDRAIL_BLOCKED
+SPAN_FIELDS["retry_count"] = HTTP_REQUEST_RESEND_COUNT
 TRACE_FIELDS = MappingProxyType(
     {
         **TRACE_FIELDS,

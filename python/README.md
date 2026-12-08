@@ -368,6 +368,22 @@ def handle_request(message):
     return agent.run(message)
 ```
 
+## Reliability fields
+
+`update_span(...)` and `span(...)` also accept `guardrail_blocked=True` (a boolean,
+exported as `confident.span.guardrail_blocked`) and `retry_count=2` (a nonnegative
+integer, exported as `http.request.resend_count`) on any span. On LLM spans they
+accept `fallback=True` (`confident.llm.fallback`) and `structured_output_schema`
+(a JSON string or a dict, serialized with `json.dumps`;
+`confident.llm.structured_output_schema`). Wrong types raise `TypeError` or
+`ValueError`, and LLM-only fields on other spans are skipped with the usual warning.
+
+Provider calls record these on their own where the provider reports them: a failed
+call sets `http.response.status_code` when the error carries an integer `status_code`
+(never its message), a JSON-schema output request writes the schema while content
+capture is on and it fits `max_content_bytes`, and Bedrock calls with a configured
+guardrail set `confident.span.guardrail_blocked`.
+
 ## LiteLLM
 
 With LiteLLM already installed, run `pip install confident-trace`. Native LiteLLM

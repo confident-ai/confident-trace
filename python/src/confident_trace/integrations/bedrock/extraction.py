@@ -73,6 +73,7 @@ def request(op, params):
     stops = get(config, "stopSequences")
     if type(stops) is list and all(type(v) is str for v in stops):
         safe(op.span.set_attribute, ai.GEN_AI_REQUEST_STOP_SEQUENCES, stops[:128])
+    op.guardrail_configured = get(params, "guardrailConfig") is not None
     guardrail = get(get(params, "guardrailConfig"), "guardrailIdentifier")
     if type(guardrail) is str:
         safe(op.span.set_attribute, ai.AWS_BEDROCK_GUARDRAIL_ID, guardrail)
@@ -112,6 +113,15 @@ def usage(op, value):
             safe(op.span.set_attribute, attr, number)
 
 
+def guardrail_blocked(op, stop_reason):
+    if getattr(op, "guardrail_configured", False):
+        safe(
+            op.span.set_attribute,
+            confident.SPAN_GUARDRAIL_BLOCKED,
+            stop_reason == "guardrail_intervened",
+        )
+
+
 def response(op, value):
     if not op.span.is_recording():
         return
@@ -119,6 +129,7 @@ def response(op, value):
     if type(request_id) is str:
         safe(op.span.set_attribute, ai.GEN_AI_RESPONSE_ID, request_id)
     usage(op, get(value, "usage"))
+    guardrail_blocked(op, get(value, "stopReason"))
     reason = finish_reason(get(value, "stopReason"))
     if reason:
         safe(op.span.set_attribute, ai.GEN_AI_RESPONSE_FINISH_REASONS, [reason])

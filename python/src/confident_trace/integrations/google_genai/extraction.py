@@ -8,6 +8,7 @@ from ..._core.safety import safe
 from ..._core.spans import content
 from ..._semconv import genai_v1_41_0 as ai
 from .._shared.extraction import count, get, media, reasoning, sequence, string
+from .._shared.structured_output import format_schema, record
 
 
 def parts(value, depth=0):
@@ -164,6 +165,12 @@ def request(op, kwargs):
     if type(stop) in (list, tuple) and all((type(v) is str for v in stop)):
         safe(op.span.set_attribute, ai.GEN_AI_REQUEST_STOP_SEQUENCES, stop[:128])
     fmt = get(config, "response_format", get(get(config, "text"), "format"))
+    record(
+        op,
+        format_schema(fmt)
+        or get(config, "response_json_schema")
+        or get(config, "response_schema"),
+    )
     fmt = get(fmt, "type")
     mime = get(config, "response_mime_type")
     if fmt in ("json_object", "json_schema") or mime == "application/json":

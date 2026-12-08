@@ -9,7 +9,7 @@ from ..._semconv import genai_v1_41_0 as ai
 from .._shared.accumulation import Accumulator as BaseAccumulator
 from .._shared.extraction import get
 from .._shared.lifecycle import streamed
-from .extraction import finish_reason, usage
+from .extraction import finish_reason, guardrail_blocked, usage
 
 
 class EventStream(wrapt.ObjectProxy):
@@ -51,7 +51,10 @@ class Accumulator(BaseAccumulator):
         if op.ended or not op.span.is_recording():
             return
         usage(op, get(get(event, "metadata"), "usage"))
-        reason = finish_reason(get(get(event, "messageStop"), "stopReason"))
+        stop = get(get(event, "messageStop"), "stopReason")
+        if stop is not None:
+            guardrail_blocked(op, stop)
+        reason = finish_reason(stop)
         if reason:
             safe(op.span.set_attribute, ai.GEN_AI_RESPONSE_FINISH_REASONS, [reason])
         if not self.ready(op):

@@ -11,6 +11,7 @@ from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapProp
 
 import confident_trace as ct
 from confident_trace._core.content import ContentPolicy
+from confident_trace._core.spans import Operation
 
 
 def test_nested_plain_otel_and_updates(telemetry):
@@ -646,6 +647,110 @@ def test_span_level_rejects_unknown_values(telemetry, level):
         ct.span("step", level=level)
     with pytest.raises(ValueError):
         ct.update_span(level=level)
+
+
+def test_span_reliability_fields_are_written_with_native_types(telemetry):
+    _, exporter = telemetry
+    with ct.span("retry", guardrail_blocked=False, retry_count=0):
+        ct.update_span(guardrail_blocked=True, retry_count=2)
+    with ct.span("untouched"):
+        pass
+    result = {s.name: s.attributes for s in spans(exporter)}
+    assert result["retry"]["confident.span.guardrail_blocked"] is True
+    assert result["retry"]["http.request.resend_count"] == 2
+    assert "confident.span.guardrail_blocked" not in result["untouched"]
+    assert "http.request.resend_count" not in result["untouched"]
+
+
+def test_llm_fallback_and_structured_output_schema_are_written(telemetry):
+    _, exporter = telemetry
+    schema = {"type": "object", "properties": {"b": {}, "a": {}}}
+    with ct.span("typed", type="llm", fallback=True):
+        ct.update_span(structured_output_schema=schema)
+    with ct.span("text", type="llm"):
+        ct.update_span(structured_output_schema='{"type":"string"}', fallback=False)
+    result = {s.name: s.attributes for s in spans(exporter)}
+    assert result["typed"]["confident.llm.fallback"] is True
+    assert result["typed"]["confident.llm.structured_output_schema"] == json.dumps(
+        schema
+    )
+    assert result["text"]["confident.llm.fallback"] is False
+    assert (
+        result["text"]["confident.llm.structured_output_schema"] == '{"type":"string"}'
+    )
+
+
+def test_llm_only_reliability_fields_are_skipped_on_other_spans(
+    telemetry, monkeypatch, caplog
+):
+    from confident_trace._core import spans as core_spans
+
+    monkeypatch.setattr(core_spans, "_warned_llm_targets", set())
+    _, exporter = telemetry
+    with ct.span("tool", type="tool"):
+        ct.update_span(
+            fallback=True, structured_output_schema={"type": "object"}, retry_count=1
+        )
+    attrs = spans(exporter)[0].attributes
+    assert "confident.llm.fallback" not in attrs
+    assert "confident.llm.structured_output_schema" not in attrs
+    assert attrs["http.request.resend_count"] == 1
+    assert len([r for r in caplog.records if "skipped LLM fields" in r.message]) == 1
+
+
+@pytest.mark.parametrize(
+    "values,error",
+    [
+        ({"guardrail_blocked": 1}, TypeError),
+        ({"guardrail_blocked": "true"}, TypeError),
+        ({"retry_count": True}, ValueError),
+        ({"retry_count": -1}, ValueError),
+        ({"retry_count": 1.5}, ValueError),
+        ({"fallback": 0}, TypeError),
+        ({"structured_output_schema": 3}, TypeError),
+        ({"structured_output_schema": {"bad": {1, 2}}}, TypeError),
+    ],
+)
+def test_reliability_fields_reject_wrong_types(telemetry, values, error):
+    with pytest.raises(error):
+        ct.update_span(**values)
+    with pytest.raises(error):
+        ct.span("step", type="llm", **values)
+
+
+def test_llm_only_reliability_fields_require_an_llm_span_scope(telemetry):
+    with pytest.raises(ValueError):
+        ct.span("step", fallback=True)
+
+
+def test_http_status_code_is_recorded_only_for_integer_error_status(telemetry):
+    _, exporter = telemetry
+
+    class RateLimited(Exception):
+        status_code = 429
+
+    class Odd(Exception):
+        status_code = "429"
+
+    class Flagged(Exception):
+        status_code = True
+
+    for name, error in (
+        ("limited", RateLimited("private")),
+        ("odd", Odd("private")),
+        ("flagged", Flagged("private")),
+        ("plain", RuntimeError("private")),
+    ):
+        operation = Operation(name)
+        operation.end(error)
+    ok = Operation("ok")
+    ok.end()
+    result = {s.name: s.attributes for s in spans(exporter)}
+    assert result["limited"]["http.response.status_code"] == 429
+    assert result["limited"]["error.type"] == "RateLimited"
+    for name in ("odd", "flagged", "plain", "ok"):
+        assert "http.response.status_code" not in result[name]
+    assert "private" not in str(result)
 
 
 @pytest.mark.parametrize(

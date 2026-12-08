@@ -341,3 +341,66 @@ def test_bedrock_content_policy(telemetry, client, policy):
     assert ai.GEN_AI_INPUT_MESSAGES not in attrs
     assert ai.GEN_AI_OUTPUT_MESSAGES not in attrs
     assert attrs[ai.GEN_AI_USAGE_OUTPUT_TOKENS] == 2
+
+
+GUARDRAIL = {"guardrailIdentifier": "gr-1", "guardrailVersion": "1"}
+
+
+@pytest.mark.parametrize(
+    "configured,stop_reason,expected",
+    [
+        (True, "guardrail_intervened", True),
+        (True, "end_turn", False),
+        (False, "guardrail_intervened", None),
+    ],
+)
+def test_converse_guardrail_blocked(
+    telemetry, client, configured, stop_reason, expected
+):
+    exporter = enable(telemetry, "bedrock")
+    request_params = params()
+    if configured:
+        request_params["guardrailConfig"] = GUARDRAIL
+    with Stubber(client) as stub:
+        stub.add_response(
+            "converse", {**result(), "stopReason": stop_reason}, request_params
+        )
+        client.converse(**request_params)
+    attrs = spans(exporter)[0].attributes
+    assert attrs.get("confident.span.guardrail_blocked") is expected
+
+
+@pytest.mark.parametrize(
+    "stop_reason,expected",
+    [("guardrail_intervened", True), ("end_turn", False)],
+)
+def test_converse_stream_guardrail_blocked(
+    telemetry, client, monkeypatch, stop_reason, expected
+):
+    exporter = enable(telemetry, "bedrock")
+    raw, expected_result = stream_response(
+        client,
+        monkeypatch,
+        [frame("messageStop", {"stopReason": stop_reason})],
+    )
+    actual = client.converse_stream(**params(), guardrailConfig=GUARDRAIL)
+    assert len(list(actual["stream"])) == 1
+    actual["stream"].close()
+    attrs = spans(exporter)[0].attributes
+    assert attrs["confident.span.guardrail_blocked"] is expected
+    assert raw.closed
+
+
+def test_converse_stream_without_guardrail_has_no_blocked_flag(
+    telemetry, client, monkeypatch
+):
+    exporter = enable(telemetry, "bedrock")
+    stream_response(
+        client,
+        monkeypatch,
+        [frame("messageStop", {"stopReason": "guardrail_intervened"})],
+    )
+    actual = client.converse_stream(**params())
+    list(actual["stream"])
+    actual["stream"].close()
+    assert "confident.span.guardrail_blocked" not in spans(exporter)[0].attributes

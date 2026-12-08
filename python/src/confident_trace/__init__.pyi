@@ -71,6 +71,8 @@ def span(
     tools_called: list[dict[str, object]] | None = ...,
     expected_tools: list[dict[str, object]] | None = ...,
     metric_collection: str = ...,
+    guardrail_blocked: bool = ...,
+    retry_count: int = ...,
     tags: list[str] = ...,
     environment: str = ...,
     user_id: str = ...,
@@ -100,6 +102,8 @@ def span(
     tools_called: list[dict[str, object]] | None = ...,
     expected_tools: list[dict[str, object]] | None = ...,
     metric_collection: str = ...,
+    guardrail_blocked: bool = ...,
+    retry_count: int = ...,
     tags: list[str] = ...,
     environment: str = ...,
     user_id: str = ...,
@@ -129,6 +133,8 @@ def span(
     tools_called: list[dict[str, object]] | None = ...,
     expected_tools: list[dict[str, object]] | None = ...,
     metric_collection: str = ...,
+    guardrail_blocked: bool = ...,
+    retry_count: int = ...,
     tags: list[str] = ...,
     environment: str = ...,
     user_id: str = ...,
@@ -145,6 +151,8 @@ def span(
     output_token_count: int = ...,
     cost_per_input_token: float = ...,
     cost_per_output_token: float = ...,
+    fallback: bool = ...,
+    structured_output_schema: str | dict[str, object] = ...,
 ) -> Callable[_P, _R]: ...
 @overload
 def span(
@@ -164,6 +172,8 @@ def span(
     tools_called: list[dict[str, object]] | None = ...,
     expected_tools: list[dict[str, object]] | None = ...,
     metric_collection: str = ...,
+    guardrail_blocked: bool = ...,
+    retry_count: int = ...,
     tags: list[str] = ...,
     environment: str = ...,
     user_id: str = ...,
@@ -180,6 +190,8 @@ def span(
     output_token_count: int = ...,
     cost_per_input_token: float = ...,
     cost_per_output_token: float = ...,
+    fallback: bool = ...,
+    structured_output_schema: str | dict[str, object] = ...,
 ) -> _SpanScope: ...
 def update_span(
     *,
@@ -193,12 +205,16 @@ def update_span(
     tools_called: list[dict[str, object]] | None = ...,
     expected_tools: list[dict[str, object]] | None = ...,
     metric_collection: str = ...,
+    guardrail_blocked: bool = ...,
+    retry_count: int = ...,
     model: str = ...,
     provider: str = ...,
     input_token_count: int = ...,
     output_token_count: int = ...,
     cost_per_input_token: float = ...,
     cost_per_output_token: float = ...,
+    fallback: bool = ...,
+    structured_output_schema: str | dict[str, object] = ...,
 ) -> None: ...
 def update_trace(
     *,
@@ -231,6 +247,8 @@ def update_llm_span(
     output_token_count: int = ...,
     cost_per_input_token: float = ...,
     cost_per_output_token: float = ...,
+    fallback: bool = ...,
+    structured_output_schema: str | dict[str, object] = ...,
 ) -> None: ...
 @overload
 def turn(

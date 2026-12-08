@@ -139,6 +139,34 @@ def test_provider_exception_is_not_retried(telemetry):
     assert "secret" not in str(result.attributes)
 
 
+@pytest.mark.parametrize(
+    "response,status",
+    [(httpx.Response(429, json={"error": {"message": "secret"}}), 429), (None, None)],
+)
+def test_provider_error_status_code_is_recorded_only_when_the_error_has_one(
+    telemetry, response, status
+):
+    from openai import APIConnectionError, APIStatusError, OpenAI
+
+    exporter = enable(telemetry, "openai")
+
+    def handle(request):
+        if response is None:
+            raise httpx.ConnectError("secret")
+        return response
+
+    with OpenAI(
+        api_key="test",
+        max_retries=0,
+        http_client=httpx.Client(transport=httpx.MockTransport(handle)),
+    ) as client:
+        with pytest.raises(APIStatusError if status else APIConnectionError):
+            client.chat.completions.create(model="test", messages=[])
+    attrs = spans(exporter)[0].attributes
+    assert attrs.get("http.response.status_code") == status
+    assert "secret" not in str(attrs)
+
+
 def test_instrumentation_restores_methods(telemetry):
     from openai.resources.chat.completions import Completions
 
