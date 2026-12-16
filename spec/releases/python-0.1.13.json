@@ -92,6 +92,13 @@
         "pipecat-ai 1.13.0 with OpenAI 2.54.0"
       ]
     },
+    "MCP (optional)": {
+      "supported": "mcp 2.x: native OTel (scope mcp-python-sdk) labelled and given server content; mcp 1.x: ClientSession.send_request, Server._handle_request and RequestResponder.respond wrapped, trace context in params._meta",
+      "tested": [
+        "mcp 1.30.0",
+        "mcp 2.3.0"
+      ]
+    },
     "Strands (optional)": {
       "supported": "Native OTel export and inference recognition; no runtime version gate",
       "tested": [
@@ -219,6 +226,11 @@
       "name": "Pipecat (native OTel)",
       "surfaces": "PipelineWorker conversation, turn, STT, LLM and TTS spans; overlapping model suppression",
       "validation": "Real PipelineWorker and WorkerRunner with the OpenAI service and mocked HTTP/SSE; labels, one span per model call, single-trace parentage, default-on and explicit-off tracing, deselection, unset/configured global provider, bounded post-conversation flush, capture_content and redaction of native content attributes at export, and patch restoration."
+    },
+    {
+      "name": "MCP (native 2.x, wrapped 1.x)",
+      "surfaces": "Client and server request spans for tools/call, prompts/get, resources/* and every other method; tool, prompt and resource content on server spans",
+      "validation": "Real client and server over in-memory JSON-RPC transports on mcp 1.30.0 and 2.3.0; labels, client-to-server parentage through params._meta, tool isError and JSON-RPC error codes (-32601 left unset), capture_content opt-out and disabled integration."
     },
     {
       "name": "Strands (native OTel)",
