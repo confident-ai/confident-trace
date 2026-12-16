@@ -14,6 +14,7 @@ import { attachMastra } from '@/auto/mastra';
 import { attachAgents } from '@/auto/agents';
 import { attachLiveKit } from '@/auto/livekit';
 import { attachGoogleAdk } from '@/auto/google-adk';
+import { attachMcpNative, attachMcpSdk } from '@/auto/mcp';
 import type { InstrumentationName } from '@/auto/types';
 import type { Foreign } from '@/auto/patch';
 
@@ -32,6 +33,9 @@ const packages: Record<string, [InstrumentationName, string]> = {
   '@openai/agents-openai': ['openai-agents', '>=0.17.0 <0.18'],
   '@livekit/agents': ['livekit', '>=1.9.0 <2'],
   '@google/adk': ['google-adk', '>=2.5.0 <3'],
+  '@modelcontextprotocol/sdk': ['mcp', '>=1.32.2 <2'],
+  '@modelcontextprotocol/client': ['mcp', '>=2.5.0 <3'],
+  '@modelcontextprotocol/server': ['mcp', '>=2.5.0 <3'],
 };
 const packageRequire = createRequire(import.meta.url);
 const seen = new Map<string, boolean>();
@@ -77,6 +81,8 @@ function attach(
       attachMastra(exports, packageRequire.resolve('@mastra/observability'));
     else if (name === 'livekit') attachLiveKit(exports, modulePath);
     else if (name === 'google-adk') attachGoogleAdk();
+    else if (packageName === '@modelcontextprotocol/sdk') attachMcpSdk(exports);
+    else if (name === 'mcp') attachMcpNative(exports);
     else attachAgents(exports);
   } catch (error) {
     failed(name, error);
@@ -85,7 +91,7 @@ function attach(
 if (!state.auto.registered) {
   const names = Object.keys(packages);
   const pattern =
-    /\/node_modules\/(openai|ai|portkey-ai|@openrouter\/sdk|@anthropic-ai\/sdk|@google\/genai|@langchain\/(?:core|langgraph)|@mastra\/core|@openai\/agents(?:-core|-openai)?|@livekit\/agents)(?=\/)/;
+    /\/node_modules\/(openai|ai|portkey-ai|@openrouter\/sdk|@anthropic-ai\/sdk|@google\/genai|@langchain\/(?:core|langgraph)|@mastra\/core|@openai\/agents(?:-core|-openai)?|@livekit\/agents|@modelcontextprotocol\/(?:sdk|client|server))(?=\/)/;
   // Nothing in ADK is patched; its entry module only signals that ADK loaded.
   // Wrapping ADK's internal ESM modules deadlocks the import.
   const adkEntry = /\/node_modules\/(@google\/adk)(?=\/dist\/esm\/index\.js$)/;

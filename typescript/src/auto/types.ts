@@ -11,6 +11,7 @@ export const instrumentationNames = [
   'openai-agents',
   'livekit',
   'google-adk',
+  'mcp',
 ] as const;
 export type InstrumentationName = (typeof instrumentationNames)[number];
 export type InstrumentationState =
