@@ -1,9 +1,11 @@
 import json
+from importlib.metadata import version
 
 import pytest
 from conftest import spans
 
-pytest.importorskip("mcp.server.mcpserver")
+if int(version("mcp").split(".")[0]) < 2:
+    pytest.skip("MCP 1.x is covered by test_mcp_v1.py", allow_module_level=True)
 from mcp import Client
 from mcp.client._memory import InMemoryTransport
 from mcp.server.mcpserver import MCPServer

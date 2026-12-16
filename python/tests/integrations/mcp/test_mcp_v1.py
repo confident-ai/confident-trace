@@ -4,7 +4,6 @@ from importlib.metadata import version
 import pytest
 from conftest import enable, spans
 
-pytest.importorskip("mcp.server.fastmcp")
 if int(version("mcp").split(".")[0]) >= 2:
     pytest.skip("MCP 2.x traces itself", allow_module_level=True)
 

@@ -32,6 +32,8 @@ jobs:
             name: "LiveKit"
           - suite: pipecat
             name: "Pipecat"
+          - suite: mcp
+            name: "MCP"
           - suite: openai-agents
             name: "OpenAI Agents"
           - suite: claude-agent
