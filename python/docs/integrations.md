@@ -502,6 +502,51 @@ Opus can't encode. The upload waits at
 most three seconds, and a failure logs a warning without affecting the trace. See
 [Pipecat call audio](pipecat-audio.md) for how it works.
 
+## MCP (native 2.x, wrapped 1.x)
+
+Call `init()` once at startup in the MCP client process, the server process, or
+both. Nothing else is needed: `"mcp"` is enabled by default.
+
+```python
+import confident_trace as ct
+from mcp.server.mcpserver import MCPServer
+
+ct.init()
+
+server = MCPServer("weather")
+
+@server.tool()
+def get_weather(city: str) -> str:
+    return f"Rainy in {city}"
+```
+
+Every MCP request becomes a span labelled `MCP` and named after its method and
+target (`tools/call get_weather`, `resources/read`, `initialize`). `tools/call`
+spans are tool spans with `gen_ai.operation.name=execute_tool` and
+`gen_ai.tool.name`; every other method is a custom span. Spans carry
+`mcp.method.name`, `jsonrpc.request.id`, `mcp.session.id`, `mcp.protocol.version`,
+`mcp.resource.uri` and `gen_ai.prompt.name` where they apply, following the
+OpenTelemetry MCP semantic conventions.
+
+- **mcp 2.x** traces itself (scope `mcp-python-sdk`) on the global provider. Its
+  client spans are recorded for JSON-RPC transports (stdio, streamable HTTP,
+  in-memory transports); an in-process `Client(server)` dispatches directly and
+  records server spans only. Confident labels the spans and, on the server, adds
+  the session id, resource URI, the tool arguments, prompt arguments or resource
+  URI as input and the tool result as output.
+- **mcp 1.x** emits no telemetry, so Confident wraps `ClientSession.send_request`
+  (a client span) and `Server._handle_request` (a server span), and records the
+  response. The client injects W3C trace context into `params._meta`, so the
+  server span joins the client's trace across processes.
+
+A tool result with `isError: true` sets the span status to error, with
+`error.type=_OTHER` on 1.x (2.x sets its own `tool_error`). A JSON-RPC error records `rpc.status_code` (or
+`rpc.response.status_code` on 2.x) and sets the status to error, except for the
+protocol codes the conventions treat as caller errors (-32700, -32600, -32601,
+-32602, -32002). `capture_content=False` drops the input and output. Like the
+other native integrations, 2.x spans reach Confident only when its provider is the
+global provider (see `global_provider` in the README).
+
 ## OpenAI Agents SDK
 
 In an application already using `openai-agents`, install
