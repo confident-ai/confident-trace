@@ -23,7 +23,6 @@ const RESOURCE_METHODS = new Set([
   'resources/subscribe',
   'resources/unsubscribe',
 ]);
-const NON_ERROR_CODES = new Set([-32700, -32600, -32601, -32602, -32002]);
 const TOOL_ERROR = '_OTHER';
 const WRAPPED = Symbol('confident.mcp.wrapped');
 
@@ -100,11 +99,10 @@ function failure(span: Span, error: unknown): void {
   if (typeof code === 'number') {
     span.setAttribute(S.ATTR_RPC_STATUS_CODE, String(code));
     span.setAttribute(S.ATTR_ERROR_TYPE, String(code));
-    if (!NON_ERROR_CODES.has(code))
-      span.setStatus({
-        code: SpanStatusCode.ERROR,
-        message: (error as Error).message,
-      });
+    span.setStatus({
+      code: SpanStatusCode.ERROR,
+      message: (error as Error).message,
+    });
     return;
   }
   const name = error instanceof Error ? error.constructor.name : 'Error';

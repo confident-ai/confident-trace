@@ -128,7 +128,7 @@ it('marks sdk 1.x tool errors and JSON-RPC errors', async () => {
   expect(failed.status.code).toBe(2);
   const missing = named(captured, 'prompts/get forecast', CLIENT);
   expect(missing.attributes['rpc.status_code']).toBe('-32601');
-  expect(missing.status.code).toBe(0);
+  expect(missing.status.code).toBe(2);
 });
 
 it('labels native 2.x spans and adds server tool content', async () => {
