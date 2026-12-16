@@ -56,7 +56,9 @@ class Route implements RouteScope {
 function isAiSpan(span: ReadableSpan): boolean {
   if (span.instrumentationScope?.name === 'confident-trace') return true;
   const prefixed = (name: string) =>
-    name.startsWith('confident.') || name.startsWith('gen_ai.');
+    name.startsWith('confident.') ||
+    name.startsWith('gen_ai.') ||
+    name.startsWith('mcp.');
   return (
     Object.keys(span.attributes).some(prefixed) ||
     span.events.some((event) => event.name.startsWith('gen_ai.'))
