@@ -126,6 +126,28 @@ Tool spans use `execute_tool`, a tool name, and the standard tool span naming
 convention. Custom tool arguments/results use Confident fields: the
 `gen_ai.tool.call.arguments/result` attributes cataloged in 1.41.0 are not emitted yet.
 
+## Model Context Protocol
+
+MCP spans follow the upstream `mcp.md` conventions in `genai/1.41.0.json`. Client
+requests are CLIENT spans and server handlers are SERVER spans, both named
+`{mcp.method.name} {target}`, where the target is the tool or prompt name when the
+method has one. Every MCP span carries `mcp.method.name`, `confident.span.integration`
+`MCP`, and, when known, `mcp.session.id`, `mcp.protocol.version`, `mcp.resource.uri`
+and `jsonrpc.request.id`. A JSON-RPC error response sets `rpc.status_code` to the
+code's string form and `error.type` to the same value. Codes -32700, -32600, -32601,
+-32602 and -32002 leave the span status unset; any other code is an error. A tool
+result with `isError` set marks the span errored with `error.type` `_OTHER`.
+
+`tools/call` spans are tool spans: `execute_tool`, `gen_ai.tool.name`, and the call
+arguments and result as `confident.span.input/output`. Other methods are custom
+spans; their input is the resource URI, or the prompt name and arguments. An MCP
+span opened inside a framework's tool span is its child; it never edits the parent.
+
+The client injects the active trace context into the request's `params._meta`
+(`traceparent`, and `tracestate` when present). The server extracts it, so server
+spans join the caller's trace. A request without `_meta` context starts from the
+server's current context.
+
 ## Span level
 
 `confident.span.level` marks a span the receiver keeps in the trace but leaves out
