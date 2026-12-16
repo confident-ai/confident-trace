@@ -15,6 +15,9 @@
     {"name": "genai-attribute",
      "spans": [{"name": "model", "scope": "provider", "attributes": {"gen_ai.operation.name": "chat"}}],
      "end": ["model"], "exported": ["model"]},
+    {"name": "mcp-attribute",
+     "spans": [{"name": "tools/call get-weather", "scope": "mcp", "attributes": {"mcp.method.name": "tools/call"}}],
+     "end": ["tools/call get-weather"], "exported": ["tools/call get-weather"]},
     {"name": "legacy-genai-event",
      "spans": [{"name": "model", "scope": "provider", "events": ["gen_ai.choice"]}],
      "end": ["model"], "exported": ["model"]},
@@ -28,7 +31,7 @@
      "end": ["GET /api/v1/threads http send", "GET /api/v1/threads", "BigQuery.getTable", "GET"],
      "exported": []},
     {"name": "prefix-lookalikes",
-     "spans": [{"name": "lookalike", "scope": "app", "attributes": {"gen_ai": "x", "genai.model": "x", "confident_trace.key": "x"}, "events": ["genai.choice"]}],
+     "spans": [{"name": "lookalike", "scope": "app", "attributes": {"gen_ai": "x", "genai.model": "x", "confident_trace.key": "x", "mcp": "x", "mcp_server": "x"}, "events": ["genai.choice"]}],
      "end": ["lookalike"], "exported": []},
     {"name": "other-ai-conventions",
      "spans": [

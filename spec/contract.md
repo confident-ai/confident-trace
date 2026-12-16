@@ -20,7 +20,7 @@ instrumentation of every operation or emission of every signal.
 
 ## Export selection
 
-Only spans from the SDK's own scope or with a `confident.*`/`gen_ai.*` attribute or
+Only spans from the SDK's own scope or with a `confident.*`/`gen_ai.*`/`mcp.*` attribute or
 `gen_ai.*` event are exported, plus their tracked local ancestors (including ended ancestors with active descendants); parent IDs are never
 rewritten. Python `init(export_non_ai_spans=True)` and TypeScript `exportNonAiSpans: true`
 export every span. Shared cases live in `spec/span-export-vectors.json`.
