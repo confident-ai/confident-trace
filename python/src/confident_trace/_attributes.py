@@ -61,6 +61,7 @@ class Integration(str, Enum):
     SMOLAGENTS = "Smolagents"
     LIVEKIT = "LiveKit"
     PIPECAT = "Pipecat"
+    MCP = "MCP"
 
 
 SPAN_INPUT: Final = "confident.span.input"
