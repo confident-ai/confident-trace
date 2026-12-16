@@ -11,6 +11,7 @@ from typing import Final
 
 # Export selection keeps any span carrying GenAI attributes or events.
 GEN_AI_PREFIX: Final = "gen_ai."
+MCP_PREFIX: Final = "mcp."
 OPERATION_NAME: Final = "gen_ai.operation.name"
 INFERENCE_OPERATIONS: Final = frozenset({"generate_content", "chat"})
 # Pipecat 1.13.0 writes the system prompt here on its llm spans.
