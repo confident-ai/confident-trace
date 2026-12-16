@@ -759,9 +759,8 @@ spans with `mcp.method.name`, `jsonrpc.request.id` and, where they apply,
   the spans, and adds tool and prompt input and tool output to the server spans of
   callbacks registered with `registerTool` and `registerPrompt`.
 
-A tool result with `isError: true` marks the span as an error. JSON-RPC errors
-record `rpc.status_code`; the protocol codes the conventions treat as caller errors
-(-32700, -32600, -32601, -32602, -32002) leave the status unset.
+A tool result with `isError: true` marks the span as an error. A JSON-RPC error
+records `rpc.status_code` and marks the span as an error, as the MCP SDK 2.x does.
 `captureContent: false` drops the input and output.
 
 ## Span types

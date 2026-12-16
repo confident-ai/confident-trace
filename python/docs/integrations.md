@@ -541,9 +541,8 @@ OpenTelemetry MCP semantic conventions.
 
 A tool result with `isError: true` sets the span status to error, with
 `error.type=_OTHER` on 1.x (2.x sets its own `tool_error`). A JSON-RPC error records `rpc.status_code` (or
-`rpc.response.status_code` on 2.x) and sets the status to error, except for the
-protocol codes the conventions treat as caller errors (-32700, -32600, -32601,
--32602, -32002). `capture_content=False` drops the input and output. Like the
+`rpc.response.status_code` on 2.x) and sets the status to error on both versions.
+`capture_content=False` drops the input and output. Like the
 other native integrations, 2.x spans reach Confident only when its provider is the
 global provider (see `global_provider` in the README).
 

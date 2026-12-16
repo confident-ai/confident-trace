@@ -145,9 +145,8 @@ the tool or prompt name. They carry `mcp.method.name`, `jsonrpc.request.id`,
 `confident.span.type` `tool` for `tools/call` (with `execute_tool` and
 `gen_ai.tool.name`) or `custom` otherwise. Input is the call arguments, prompt name
 and arguments, or resource URI; `tools/call` output is the result. A JSON-RPC error
-sets `rpc.status_code` and `error.type` to the code's string form. Codes -32700,
--32600, -32601, -32602 and -32002 leave the status unset; any other code is an
-error. A tool result with `isError` set marks the span errored with `error.type`
+sets `rpc.status_code` and `error.type` to the code's string form and marks the
+span errored, as the MCP SDK 2.x does. A tool result with `isError` set marks the span errored with `error.type`
 `_OTHER`. The client injects `traceparent` (and `tracestate`) into `params._meta`;
 the server extracts it, falling back to its current context.
 
