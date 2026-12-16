@@ -29,6 +29,7 @@ PROVIDERS = {
     "livekit",
     "openai_agents",
     "claude_agent_sdk",
+    "mcp",
 }
 SDK_ROOTS = {
     "litellm",
@@ -58,6 +59,7 @@ SDK_ROOTS = {
     "livekit",
     "openai_agents",
     "claude_agent_sdk",
+    "mcp",
 }
 
 
@@ -104,13 +106,13 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 class MissingSDKs(MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
-        if fullname.split('.')[0] in {'litellm', 'openrouter', 'portkey_ai', 'llama_index', 'llama_index_instrumentation', 'workflows', 'llamaindex', 'agno', 'smolagents', 'crewai', 'langchain', 'langchain_core', 'langgraph', 'openai', 'anthropic', 'google', 'boto3', 'botocore', 'bedrock_agentcore', 'agent_framework', 'pydantic_ai', 'strands', 'livekit', 'agents', 'claude_agent_sdk', 'openinference'}:
+        if fullname.split('.')[0] in {'litellm', 'openrouter', 'portkey_ai', 'llama_index', 'llama_index_instrumentation', 'workflows', 'llamaindex', 'agno', 'smolagents', 'crewai', 'langchain', 'langchain_core', 'langgraph', 'openai', 'anthropic', 'google', 'boto3', 'botocore', 'bedrock_agentcore', 'agent_framework', 'pydantic_ai', 'strands', 'livekit', 'agents', 'claude_agent_sdk', 'openinference', 'mcp'}:
             raise ModuleNotFoundError(fullname)
 
 sys.meta_path.insert(0, MissingSDKs())
 import confident_trace as ct
 prefix = 'confident_trace.integrations.'
-providers = {'litellm', 'openrouter', 'portkey', 'llamaindex', 'agno', 'smolagents', 'crewai', 'langchain', 'openai', 'anthropic', 'google_genai', 'bedrock', 'google_adk', 'agentcore', 'microsoft_agent_framework', 'pydantic_ai', 'strands', 'livekit', 'openai_agents', 'claude_agent_sdk'}
+providers = {'litellm', 'openrouter', 'portkey', 'llamaindex', 'agno', 'smolagents', 'crewai', 'langchain', 'openai', 'anthropic', 'google_genai', 'bedrock', 'google_adk', 'agentcore', 'microsoft_agent_framework', 'pydantic_ai', 'strands', 'livekit', 'openai_agents', 'claude_agent_sdk', 'mcp'}
 def loaded():
     return {name[len(prefix):].split('.')[0] for name in sys.modules if name.startswith(prefix)} & providers
 assert loaded() == set()
@@ -169,9 +171,12 @@ TELEMETRY_DEFINITIONS = {
     "integrations/livekit/_constants.py",
     "integrations/openai_agents/_constants.py",
     "integrations/claude_agent_sdk/_constants.py",
+    "integrations/mcp/_constants.py",
 }
 TELEMETRY_PREFIXES = (
     "gen_ai.",
+    "mcp.",
+    "jsonrpc.",
     "confident.",
     "confident_trace.",
     "gcp.",

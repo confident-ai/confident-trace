@@ -29,6 +29,7 @@ _MODULES = {
         "bedrock",
         "google_adk",
         "agentcore",
+        "mcp",
     )
 }
 # LangGraph shares the callback bridge; its optional context hook lives with it.

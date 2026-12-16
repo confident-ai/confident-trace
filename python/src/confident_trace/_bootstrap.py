@@ -56,6 +56,7 @@ def init(
         "bedrock",
         "google_adk",
         "agentcore",
+        "mcp",
     ),
 ):
     """Initialize tracing; explicit values override environment configuration."""
