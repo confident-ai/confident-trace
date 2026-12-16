@@ -108,7 +108,7 @@ async def test_json_rpc_errors_follow_the_status_code_rules(telemetry):
     assert missing.attributes["mcp.resource.uri"] == "weather://missing"
 
 
-async def test_method_not_found_is_not_an_error(telemetry):
+async def test_method_not_found_is_an_error(telemetry):
     exporter = enable(telemetry, "mcp")
     async with create_connected_server_and_client_session(Server("bare")) as client:
         with pytest.raises(McpError):
@@ -116,7 +116,7 @@ async def test_method_not_found_is_not_an_error(telemetry):
     span = named(spans(exporter), "prompts/get forecast", "CLIENT")
     assert span.attributes["rpc.status_code"] == "-32601"
     assert span.attributes["error.type"] == "-32601"
-    assert span.status.status_code.name == "UNSET"
+    assert span.status.status_code.name == "ERROR"
 
 
 async def test_disabled_integration_leaves_requests_untouched(telemetry):

@@ -9,7 +9,7 @@ from opentelemetry.trace import SpanKind, Status, StatusCode
 from ..._core.safety import safe
 from ..._semconv import genai_v1_41_0 as ai
 from .._shared.execution import Execution, patch
-from ._constants import NON_ERROR_CODES, RPC_STATUS_CODE, TOOL_ERROR, TOOLS_CALL
+from ._constants import RPC_STATUS_CODE, TOOL_ERROR, TOOLS_CALL
 from ._describe import describe, is_tool_error, jsonable, request_content
 
 _RESPONDERS = weakref.WeakKeyDictionary()
@@ -39,8 +39,7 @@ def _rpc_error(op, code, message):
     label = str(code)
     op.span.set_attribute(RPC_STATUS_CODE, label)
     op.span.set_attribute(ai.ERROR_TYPE, label)
-    if code not in NON_ERROR_CODES:
-        op.span.set_status(Status(StatusCode.ERROR, message or label))
+    op.span.set_status(Status(StatusCode.ERROR, message or label))
 
 
 def _result(op, method, result):

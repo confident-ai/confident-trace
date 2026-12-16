@@ -18,5 +18,4 @@ RESOURCE_METHODS: Final = frozenset(
     {"resources/read", "resources/subscribe", "resources/unsubscribe"}
 )
 
-NON_ERROR_CODES: Final = frozenset({-32700, -32600, -32601, -32602, -32002})
 TOOL_ERROR: Final = "_OTHER"
