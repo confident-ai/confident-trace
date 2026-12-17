@@ -170,6 +170,24 @@ try {
   console.log(
     'Packed licenses, exports, aliases, and NodeNext/Bundler declarations passed',
   );
+  const unsupportedSdk = join(temporary, 'unsupported-sdk');
+  await mkdir(unsupportedSdk);
+  await writeFile(
+    join(unsupportedSdk, 'package.json'),
+    JSON.stringify({
+      private: true,
+      dependencies: {
+        'confident-trace': `file:${archive}`,
+        '@modelcontextprotocol/sdk': '1.25.0',
+      },
+    }),
+  );
+  run(
+    'npm',
+    ['install', '--package-lock-only', '--ignore-scripts', '--no-audit'],
+    unsupportedSdk,
+  );
+  console.log('npm installs alongside an unsupported MCP SDK');
   await mkdir(join(temporary, 'scripts'), { recursive: true });
 
   // Exercise the actual tarball, not the workspace self-reference, with all SDKs.
