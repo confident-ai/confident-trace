@@ -53,10 +53,16 @@ try {
   const metadata = JSON.parse(
     await readFile(join(root, 'package.json'), 'utf8'),
   );
-  for (const [name, peer] of Object.entries(metadata.peerDependenciesMeta)) {
-    if (peer.optional)
-      assert(!metadata.dependencies[name], `${name} must remain opt-in`);
-  }
+  const optionalPackages = new Set([
+    ...Object.keys(
+      JSON.parse(await readFile(join(root, 'src/auto/packages.json'), 'utf8')),
+    ),
+    ...Object.entries(metadata.peerDependenciesMeta)
+      .filter(([, peer]) => peer.optional)
+      .map(([name]) => name),
+  ]);
+  for (const name of optionalPackages)
+    assert(!metadata.dependencies[name], `${name} must remain opt-in`);
   const dependencies = { 'confident-trace': `file:${archive}` };
   for (const name of [
     ...Object.keys(metadata.dependencies),
@@ -95,8 +101,8 @@ try {
     'Vercel tracing bridge must be included',
   );
   assert(installedNames.has('ai'), 'The Vercel bridge requires AI SDK');
-  for (const [name, peer] of Object.entries(metadata.peerDependenciesMeta)) {
-    if (peer.optional && name !== 'ai')
+  for (const name of optionalPackages) {
+    if (name !== 'ai')
       assert(!installedNames.has(name), `${name} leaked into the base install`);
   }
   await cp(
