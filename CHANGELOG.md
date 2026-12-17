@@ -16,6 +16,9 @@
 - Older SDKs without telemetry (Python `mcp` 1.x, TypeScript
   `@modelcontextprotocol/sdk` 1.x) are wrapped instead, and the client passes W3C
   trace context in `params._meta` so server spans join the caller's trace.
+- TypeScript: the MCP SDKs are not peer dependencies, so npm installs succeed
+  beside any `@modelcontextprotocol/*` version. Versions outside the supported
+  ranges are skipped with a warning at startup.
 
 ## Unreleased — Reliability and structured output fields
 
