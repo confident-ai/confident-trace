@@ -15,28 +15,11 @@ import { attachAgents } from '@/auto/agents';
 import { attachLiveKit } from '@/auto/livekit';
 import { attachGoogleAdk } from '@/auto/google-adk';
 import { attachMcpNative, attachMcpSdk } from '@/auto/mcp';
+import supportedPackages from '@/auto/packages.json';
 import type { InstrumentationName } from '@/auto/types';
 import type { Foreign } from '@/auto/patch';
 
-const packages: Record<string, [InstrumentationName, string]> = {
-  'portkey-ai': ['portkey', '>=3.1.0 <3.2'],
-  '@openrouter/sdk': ['openrouter', '>=1.2.116 <1.3'],
-  openai: ['openai', '>=6.8.1 <7 || >=7.10.0 <8'],
-  '@anthropic-ai/sdk': ['anthropic', '>=0.124.0 <0.125'],
-  '@google/genai': ['google-genai', '>=2.21.0 <3'],
-  ai: ['vercel-ai', '>=7.0.93 <8'],
-  '@langchain/core': ['langchain', '>=1.2.9 <2'],
-  '@langchain/langgraph': ['langgraph', '>=1.4.14 <2'],
-  '@mastra/core': ['mastra', '>=1.64.0 <2'],
-  '@openai/agents': ['openai-agents', '>=0.17.0 <0.18'],
-  '@openai/agents-core': ['openai-agents', '>=0.17.0 <0.18'],
-  '@openai/agents-openai': ['openai-agents', '>=0.17.0 <0.18'],
-  '@livekit/agents': ['livekit', '>=1.9.0 <2'],
-  '@google/adk': ['google-adk', '>=2.5.0 <3'],
-  '@modelcontextprotocol/sdk': ['mcp', '>=1.32.2 <2'],
-  '@modelcontextprotocol/client': ['mcp', '>=2.5.0 <3'],
-  '@modelcontextprotocol/server': ['mcp', '>=2.5.0 <3'],
-};
+const packages: Record<string, string[]> = supportedPackages;
 const packageRequire = createRequire(import.meta.url);
 const seen = new Map<string, boolean>();
 function attach(
@@ -47,7 +30,7 @@ function attach(
 ): void {
   const entry = packages[packageName];
   if (!entry) return;
-  const [name, range] = entry;
+  const [name, range] = entry as [InstrumentationName, string];
   try {
     if (!seen.has(base)) {
       const { version } = JSON.parse(
