@@ -22,6 +22,7 @@ Python support: [compatibility matrix](../python/docs/compatibility.md).
 | LangChain | @langchain/core >=1.2.9,<2; langchain >=1.5.10,<2; tested 1.2.9 / 1.5.10 |
 | LangGraph | >=1.4.14,<2; tested 1.4.14 with core 1.2.9 |
 | OpenAI Agents SDK | >=0.17.0,<0.18; tested 0.17.0 |
+| MCP | @modelcontextprotocol/sdk >=1.32.2,<2 (wrapped); @modelcontextprotocol/client and /server >=2.5.0,<3 (native OTel); tested 1.32.2 / 2.5.0 |
 | Custom span APIs | Not implemented; use native OTel spans |
 | Type declarations | TypeScript 5.9; NodeNext and bundler consumer checks |
 
@@ -84,6 +85,23 @@ updates must pass both manual adapter tests and automatic startup tests.
   faked Gemini HTTP transport, manually and through `confident-trace/register`:
   model/tool IO, labels, duplicate suppression and concurrent sessions. ADK's OTel
   logs, metrics and live/streaming-audio spans are not covered.
+
+### MCP (TypeScript)
+
+- `@modelcontextprotocol/sdk>=1.32.2,<2`: no telemetry of its own, so
+  `Protocol.prototype.request` (client span) and `Protocol.prototype._onrequest`
+  (server span) are wrapped. W3C trace context travels in `params._meta`; server
+  handlers are wrapped lazily to record the result or error.
+- `@modelcontextprotocol/client` and `/server>=2.5.0,<3`: native spans (scopes
+  `@modelcontextprotocol/client` and `@modelcontextprotocol/server`) are opt-in per
+  instance. `Client`, `Server` and `McpServer` are constructed with
+  `openTelemetry: true` unless the application passed a value; their spans are
+  labelled `MCP`, and `McpServer.registerTool` / `registerPrompt` callbacks add
+  input and tool output to the server span.
+- Automatic only, through `confident-trace/register`. Verified with real clients
+  and servers over in-memory transports, manually and through the preload: labels,
+  parentage, tool `isError`, JSON-RPC error codes and an explicit
+  `openTelemetry: false`.
 
 ### LiteLLM application-side instrumentation
 

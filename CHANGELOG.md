@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — MCP clients and servers
+
+- Python and TypeScript: trace Model Context Protocol clients and servers as the
+  `mcp` integration, on by default. Each request is a span labelled `MCP` with the
+  OpenTelemetry MCP attributes (`mcp.method.name`, `jsonrpc.request.id`,
+  `mcp.session.id`, `mcp.resource.uri`, `gen_ai.tool.name`, `gen_ai.prompt.name`);
+  `tools/call` spans are tool spans and other methods are custom spans. Spans that
+  carry `mcp.*` attributes are exported as AI spans.
+- MCP SDKs that trace themselves (Python `mcp` 2.x, TypeScript
+  `@modelcontextprotocol/client` and `/server` 2.x) keep their own spans; Confident
+  labels them and adds tool, prompt and resource content on the server. In
+  TypeScript their opt-in `openTelemetry` option is turned on unless the
+  application set it.
+- Older SDKs without telemetry (Python `mcp` 1.x, TypeScript
+  `@modelcontextprotocol/sdk` 1.x) are wrapped instead, and the client passes W3C
+  trace context in `params._meta` so server spans join the caller's trace.
+
 ## Unreleased — Reliability and structured output fields
 
 - Python and TypeScript: a provider call that fails records the error's HTTP status

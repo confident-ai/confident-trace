@@ -28,6 +28,7 @@ try {
   run('tests/auto/frameworks.mjs', preload);
   run('tests/auto/livekit.mjs', preload);
   run('tests/auto/google-adk.mjs', preload);
+  run('tests/auto/mcp.mjs', preload);
   for (const mode of ['esm', 'cjs'])
     for (const provider of ['shared', 'separate'])
       run(

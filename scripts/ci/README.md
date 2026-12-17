@@ -1,6 +1,6 @@
 # Grouped CI
 
-GitHub shows 31 stable rows: 21 Python, 9 TypeScript, and Shared / Consistency.
+GitHub shows 32 stable rows: 22 Python, 9 TypeScript, and Shared / Consistency.
 Only suite IDs expand the Actions matrix. Runtime and dependency combinations
 run sequentially within each row, using fresh environments. Separate rows run
 in parallel and one row's failure does not cancel another.
@@ -27,10 +27,12 @@ The workflows provision all required runtimes. No globally installed SDK is used
 
 ## Coverage ownership
 
-`suites.py` defines Python ownership and the nine environments:
-base (minimum/latest), native, microsoft, livekit, pipecat, agent-sdks, langchain, crewai and
+`suites.py` defines Python ownership and the ten environments:
+base (minimum/latest), native, microsoft, livekit, pipecat, mcp, agent-sdks, langchain, crewai and
 frameworks (tested/latest), on Python 3.10–3.13. Extras and constraints are
-unchanged. The four provider rows and Core each retain all 72 combinations.
+unchanged. The four provider rows and Core each retain all 80 combinations.
+The mcp environment's tested set pins MCP 1.x (wrapped by confident-trace) and its
+latest set resolves MCP 2.x (native OpenTelemetry), so the MCP row covers both.
 Each framework row retains its eight combinations in its home environment.
 
 Every Python invocation collects the original full test directory before

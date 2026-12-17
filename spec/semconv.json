@@ -72,7 +72,14 @@
     "ATTR_CONFIDENT_LLM_COST_PER_OUTPUT_TOKEN": "confident.llm.cost_per_output_token",
     "ATTR_CONFIDENT_LLM_FALLBACK": "confident.llm.fallback",
     "ATTR_CONFIDENT_LLM_STRUCTURED_OUTPUT_SCHEMA": "confident.llm.structured_output_schema",
-    "ATTR_CONFIDENT_GATEWAY_NAME": "confident.gateway.name"
+    "ATTR_CONFIDENT_GATEWAY_NAME": "confident.gateway.name",
+    "ATTR_GEN_AI_PROMPT_NAME": "gen_ai.prompt.name",
+    "ATTR_MCP_METHOD_NAME": "mcp.method.name",
+    "ATTR_MCP_SESSION_ID": "mcp.session.id",
+    "ATTR_MCP_PROTOCOL_VERSION": "mcp.protocol.version",
+    "ATTR_MCP_RESOURCE_URI": "mcp.resource.uri",
+    "ATTR_JSONRPC_REQUEST_ID": "jsonrpc.request.id",
+    "ATTR_RPC_STATUS_CODE": "rpc.status_code"
   },
   "integrations": {
     "openai": "OpenAI",
@@ -87,6 +94,7 @@
     "openrouter": "OpenRouter",
     "portkey": "Portkey",
     "livekit": "LiveKit",
-    "google_adk": "Google ADK"
+    "google_adk": "Google ADK",
+    "mcp": "MCP"
   }
 }

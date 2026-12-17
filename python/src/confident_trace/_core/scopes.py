@@ -105,7 +105,7 @@ def is_ai_span(span):
     scope = span.instrumentation_scope
     if scope is not None and scope.name == confident.SCOPE_NAME:
         return True
-    prefixes = (confident.ATTRIBUTE_PREFIX, native.GEN_AI_PREFIX)
+    prefixes = (confident.ATTRIBUTE_PREFIX, native.GEN_AI_PREFIX, native.MCP_PREFIX)
     if any(key.startswith(prefixes) for key in span.attributes or ()):
         return True
     return any(event.name.startswith(native.GEN_AI_PREFIX) for event in span.events)

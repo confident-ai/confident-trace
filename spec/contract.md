@@ -20,7 +20,7 @@ instrumentation of every operation or emission of every signal.
 
 ## Export selection
 
-Only spans from the SDK's own scope or with a `confident.*`/`gen_ai.*` attribute or
+Only spans from the SDK's own scope or with a `confident.*`/`gen_ai.*`/`mcp.*` attribute or
 `gen_ai.*` event are exported, plus their tracked local ancestors (including ended ancestors with active descendants); parent IDs are never
 rewritten. Python `init(export_non_ai_spans=True)` and TypeScript `exportNonAiSpans: true`
 export every span. Shared cases live in `spec/span-export-vectors.json`.
@@ -125,6 +125,33 @@ Metadata never changes OTel parentage, starts a turn scope, or merges traces.
 Tool spans use `execute_tool`, a tool name, and the standard tool span naming
 convention. Custom tool arguments/results use Confident fields: the
 `gen_ai.tool.call.arguments/result` attributes cataloged in 1.41.0 are not emitted yet.
+
+## Model Context Protocol
+
+MCP spans follow the upstream `mcp.md` conventions in `genai/1.41.0.json`. MCP SDKs
+from 2.x (Python `mcp`, TypeScript `@modelcontextprotocol/client` and `/server`)
+emit them natively and propagate trace context in `params._meta`; the SDK labels
+those spans `confident.span.integration` `MCP` by scope and adds content to server
+spans: `tools/call` arguments and result as `confident.span.input/output`, prompt
+name and arguments, `mcp.resource.uri` and `mcp.session.id`. Native client spans keep
+the SDK's own name (`MCP send {method} {target}`) and carry no content. Native
+spans use the SDK's attribute spelling, including `rpc.response.status_code`.
+
+Older SDKs (Python `mcp` 1.x, TypeScript `@modelcontextprotocol/sdk` 1.x) emit no
+telemetry, so the SDK wraps them. Client requests are CLIENT spans and server
+handlers are SERVER spans, named `{mcp.method.name} {target}`, where the target is
+the tool or prompt name. They carry `mcp.method.name`, `jsonrpc.request.id`,
+`confident.span.integration` `MCP`, `mcp.resource.uri` for resource methods, and
+`confident.span.type` `tool` for `tools/call` (with `execute_tool` and
+`gen_ai.tool.name`) or `custom` otherwise. Input is the call arguments, prompt name
+and arguments, or resource URI; `tools/call` output is the result. A JSON-RPC error
+sets `rpc.status_code` and `error.type` to the code's string form and marks the
+span errored, as the MCP SDK 2.x does. A tool result with `isError` set marks the span errored with `error.type`
+`_OTHER`. The client injects `traceparent` (and `tracestate`) into `params._meta`;
+the server extracts it, falling back to its current context.
+
+An MCP span opened inside a framework's tool span is its child; it never edits the
+parent.
 
 ## Span level
 

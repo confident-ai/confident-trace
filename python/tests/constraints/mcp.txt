@@ -1,0 +1,2 @@
+# Tested framework versions, not package runtime restrictions.
+mcp==1.30.0

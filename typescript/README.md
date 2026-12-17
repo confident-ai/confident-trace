@@ -96,7 +96,7 @@ init({ instrumentations: [] });
 ```
 
 Names are `openai`, `anthropic`, `google-genai`, `vercel-ai`, `langchain`,
-`langgraph`, `mastra`, `openai-agents`, `livekit`, and `google-adk`. Call `init()` once; subsequent calls
+`langgraph`, `mastra`, `openai-agents`, `livekit`, `google-adk`, and `mcp`. Call `init()` once; subsequent calls
 return the existing runtime. `tracing.getInstrumentationStatus()` reports whether
 the hook registered and each integration's attachment state. `not observed` means
 the corresponding SDK has not been observed, not that it is uninstalled.
@@ -740,6 +740,28 @@ variable is process-wide, so other OpenTelemetry GenAI instrumentations that rea
 record content on their spans too; set it yourself before `init()` to choose
 otherwise. A per-run `RunConfig.telemetry` still overrides it. Redaction and size
 limits apply only to Confident spans, not to ADK's.
+
+## MCP
+
+Call `init()` at startup and run the client or server with
+`node --import confident-trace/register server.js`. Every MCP request becomes a
+span labelled `MCP`, named after its method and target (`tools/call get_weather`).
+`tools/call` spans are tool spans with `gen_ai.tool.name`; other methods are custom
+spans with `mcp.method.name`, `jsonrpc.request.id` and, where they apply,
+`mcp.resource.uri` and `gen_ai.prompt.name`.
+
+- `@modelcontextprotocol/sdk` 1.x (>=1.32.2 <2) has no telemetry, so its shared
+  `Protocol` is wrapped: the client injects trace context into `params._meta` and
+  the server span joins the client's trace across processes.
+- `@modelcontextprotocol/client` and `/server` 2.x (>=2.5.0 <3) trace themselves
+  when constructed with `openTelemetry: true`. The preload turns that on for
+  `Client`, `Server` and `McpServer` unless you pass `openTelemetry` yourself, labels
+  the spans, and adds tool and prompt input and tool output to the server spans of
+  callbacks registered with `registerTool` and `registerPrompt`.
+
+A tool result with `isError: true` marks the span as an error. A JSON-RPC error
+records `rpc.status_code` and marks the span as an error, as the MCP SDK 2.x does.
+`captureContent: false` drops the input and output.
 
 ## Span types
 
