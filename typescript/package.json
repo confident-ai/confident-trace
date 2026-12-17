@@ -184,10 +184,7 @@
     "langchain": ">=1.5.10 <2",
     "openai": ">=6.8.1 <7 || >=7.10.0 <8",
     "@openrouter/sdk": ">=1.2.116 <1.3",
-    "portkey-ai": ">=3.1.0 <3.2",
-    "@modelcontextprotocol/sdk": ">=1.32.2 <2",
-    "@modelcontextprotocol/client": ">=2.5.0 <3",
-    "@modelcontextprotocol/server": ">=2.5.0 <3"
+    "portkey-ai": ">=3.1.0 <3.2"
   },
   "dependencies": {
     "@ai-sdk/otel": "1.0.93",
@@ -280,15 +277,6 @@
       "optional": true
     },
     "@google/adk": {
-      "optional": true
-    },
-    "@modelcontextprotocol/sdk": {
-      "optional": true
-    },
-    "@modelcontextprotocol/client": {
-      "optional": true
-    },
-    "@modelcontextprotocol/server": {
       "optional": true
     }
   }
