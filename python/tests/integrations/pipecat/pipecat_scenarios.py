@@ -132,13 +132,16 @@ async def test_unselected_pipecat_with_tracing_keeps_provider_spans():
     assert all("confident.span.integration" not in s.attributes for s in pipecat)
 
 
-def test_passed_provider_becomes_global_when_unset():
+@pytest.mark.asyncio
+async def test_passed_provider_becomes_global_when_unset():
     provider = TracerProvider(shutdown_on_exit=False)
     ct.init(
         tracer_provider=provider,
         exporter=InMemorySpanExporter(),
-        instrumentations=("pipecat",),
+        instrumentations=("pipecat", "openai"),
     )
+    assert isinstance(trace.get_tracer_provider(), trace.ProxyTracerProvider)
+    await converse()
     assert trace.get_tracer_provider() is provider
 
 
