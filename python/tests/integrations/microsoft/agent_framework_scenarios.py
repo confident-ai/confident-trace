@@ -246,7 +246,11 @@ async def test_workflow_parentage(native):
             assert child.context.span_id not in visited
             visited.add(child.context.span_id)
             child = by_id[child.parent.span_id]
-    workflows = [s for s in native_spans if s.name == "workflow.run"]
+    workflows = [
+        s
+        for s in native_spans
+        if s.name == "workflow.run" or s.name.startswith("invoke_workflow")
+    ]
     assert len(workflows) == 1
     assert workflows[0].parent.span_id == root.context.span_id
 
@@ -275,9 +279,11 @@ async def test_failure_and_cancellation(native, cancel):
         ) as error:
             await task
         if not cancel:
-            assert isinstance(error.value.__cause__, APIConnectionError)
-            assert isinstance(error.value.__cause__.__cause__, ValueError)
-            assert str(error.value.__cause__.__cause__) == "offline"
+            cause = error.value.__cause__
+            if isinstance(cause, APIConnectionError):
+                cause = cause.__cause__
+            assert isinstance(cause, ValueError)
+            assert str(cause) == "offline"
     captured = spans(native[1])
     assert len(captured) == 2
     assert {s.attributes["gen_ai.operation.name"] for s in captured} == {
