@@ -1,4 +1,4 @@
-"""Stable check ownership; runtime/dependency variants never become CI jobs."""
+"""Stable check ownership; only suites spanning every profile split by runtime."""
 
 PYTHON_VERSIONS = ("3.10", "3.11", "3.12", "3.13")
 NODE_VERSIONS = ("22", "24")
