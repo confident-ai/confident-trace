@@ -1,5 +1,5 @@
 # Development and CI only; not published as package dependencies.
-google-adk
+google-adk>=2.8.0
 bedrock-agentcore
 opentelemetry-instrumentation-asgi
 strands-agents[otel,openai]
