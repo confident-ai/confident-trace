@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import sys
 
 import pytest
 from conftest import spans
@@ -14,6 +15,8 @@ from confident_trace._semconv import genai_v1_41_0 as ai
 
 @pytest.fixture(params=["langgraph", "deepagents"])
 def deep_tracing(telemetry, monkeypatch, request):
+    if sys.version_info < (3, 11):
+        pytest.skip("Deep Agents requires Python 3.11+")
     pytest.importorskip("deepagents")
     monkeypatch.setenv("LANGSMITH_TRACING", "false")
     monkeypatch.setenv("LANGCHAIN_TRACING_V2", "false")
