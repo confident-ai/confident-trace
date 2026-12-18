@@ -276,12 +276,10 @@ async def test_failure_and_cancellation(native, cancel):
             assert isinstance(error.__cause__, httpx.ConnectError)
     captured = spans(native[1])
     assert len(calls) == 1
-    if FRAMEWORK == "strands" and cancel and not captured:
-        # 1.54.0 uses except Exception with end_on_exit=False. Cancellation
-        # bypasses agent, cycle and model span cleanup (not just error status).
+    if FRAMEWORK == "strands" and cancel and len(captured) < len(started.ids):
         assert len(started.ids) == 3
-        assert native[2].get_finished_spans() == ()
-        pytest.xfail("Strands native cancellation leaks agent/cycle/model spans")
+        assert all(s.name.startswith("invoke_agent") for s in captured)
+        pytest.xfail("Strands native cancellation leaks cycle/model spans")
     assert started.ids == {s.context.span_id for s in captured}
     chats = [s for s in captured if s.attributes.get("gen_ai.operation.name") == "chat"]
     assert len(chats) == 1 and chats[0].instrumentation_scope.name == SCOPE
@@ -378,10 +376,12 @@ async def test_early_stream_close(native):
                         break
                 await iterator.aclose()
     captured = spans(native[1])
-    if FRAMEWORK == "strands" and len(captured) == 1:
-        assert captured[0].name == "request"
+    if FRAMEWORK == "strands" and len(captured) < len(started.ids):
         assert len(started.ids) == 4
-        pytest.xfail("Strands native early stream close leaks agent/cycle/model spans")
+        assert all(
+            s.name == "request" or s.name.startswith("invoke_agent") for s in captured
+        )
+        pytest.xfail("Strands native early stream close leaks cycle/model spans")
     assert started.ids == {s.context.span_id for s in captured}
     assert_tree(captured)
 
