@@ -1,5 +1,6 @@
 """Conformance is tested on exported OTLP, not merely constant names."""
 
+import base64
 import hashlib
 import json
 import subprocess
@@ -282,7 +283,11 @@ def test_google_part_union_and_enum_response(telemetry):
     messages = json.loads(attributes[ai.GEN_AI_INPUT_MESSAGES])
     assert len(messages) == 1
     assert messages[0]["parts"][0]["content"] == "hello"
-    assert messages[0]["parts"][1]["content_omitted"] is True
+    assert messages[0]["parts"][1] == {
+        "type": "blob",
+        "mime_type": "image/png",
+        "content": base64.b64encode(b"binary-secret").decode(),
+    }
     assert "binary-secret" not in str(attributes)
 
 
