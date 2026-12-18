@@ -34,7 +34,7 @@ commit identify the exact release; this version is distinct from both the OTel S
 version and the Confident SDK version.
 
 Published snapshots are immutable. Add a new versioned snapshot for convention
-upgrades. `releases/python-0.1.13.json` binds the SDK release to the registry hash,
+upgrades. `releases/python-0.1.16.json` binds the SDK release to the registry hash,
 content representation, integration coverage, dependency matrix, and deviations.
 See [registry maintenance](genai/README.md) for reproducible generation and CI checks.
 

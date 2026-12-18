@@ -111,7 +111,7 @@ def main():
             ).stdout
             if not path.exists() or previous != path.read_bytes():
                 raise SystemExit(f"Existing snapshot is immutable: {name}")
-    release = json.loads((ROOT / "spec/releases/python-0.1.13.json").read_text())
+    release = json.loads((ROOT / "spec/releases/python-0.1.16.json").read_text())
     path = ROOT / "spec/genai" / (release["genai_version"] + ".json")
     raw = path.read_bytes()
     registry = json.loads(raw)

@@ -1,7 +1,7 @@
 {
   "format_version": 1,
   "language": "python",
-  "version": "0.1.13",
+  "version": "0.1.16",
   "genai_version": "1.41.0",
   "registry_sha256": "9e31ad82b6843609cbc8cb5b00eafe1fa0ae2e763669394f6970c735532e9ae0",
   "content_representation": "JSON-encoded gen_ai.input.messages / gen_ai.output.messages and gen_ai.system_instructions span attributes, following the pinned message schemas. Capture enabled by default; configurable opt-out, bounds, and redaction.",

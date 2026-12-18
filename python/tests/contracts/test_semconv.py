@@ -25,8 +25,8 @@ def test_generated_files_and_provenance():
     subprocess.run(
         [sys.executable, str(ROOT / "tools/generate_genai.py"), "--check"], check=True
     )
-    release = json.loads((ROOT / "spec/releases/python-0.1.13.json").read_text())
-    assert ct.__version__ == release["version"] == "0.1.13"
+    release = json.loads((ROOT / "spec/releases/python-0.1.16.json").read_text())
+    assert ct.__version__ == release["version"]
     assert REGISTRY["upstream"]["commit"] == "e018fe6f91862f5ed63c082f87697cddac596784"
     assert REGISTRY["upstream"]["tag"] == "v1.41.0"
     for source in REGISTRY["sources"].values():
