@@ -55,12 +55,20 @@ def instrument(rt):
         try:
             graph = importlib.import_module("langgraph._internal._runnable")
             from langgraph.errors import GraphBubbleUp, GraphInterrupt
-
             from langgraph.pregel import Pregel
 
-            for method, mode in (("invoke", "sync"), ("ainvoke", "async"),
-                                 ("stream", "stream"), ("astream", "astream")):
-                patch(Pregel, method, frame_wrapper(bridge, ("chain", "invoke_agent"), mode, graph=True), undo)
+            for method, mode in (
+                ("invoke", "sync"),
+                ("ainvoke", "async"),
+                ("stream", "stream"),
+                ("astream", "astream"),
+            ):
+                patch(
+                    Pregel,
+                    method,
+                    frame_wrapper(bridge, ("chain", "invoke_agent"), mode, graph=True),
+                    undo,
+                )
             bridge.control_flow += (GraphBubbleUp,)
             undo.append(register_control_flow(GraphBubbleUp))
             bridge.interrupts = (GraphInterrupt,)

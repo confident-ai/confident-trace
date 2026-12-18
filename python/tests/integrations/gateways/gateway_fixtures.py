@@ -1,5 +1,6 @@
 import json
 
+
 def anthropic_wire():
     events = [
         (
@@ -46,5 +47,3 @@ def anthropic_wire():
     return "".join(
         f"event: {name}\ndata: {json.dumps(body)}\n\n" for name, body in events
     )
-
-

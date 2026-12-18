@@ -386,8 +386,10 @@ from livekit.agents import AgentServer, cli
 ct.init()
 server = AgentServer()
 
+
 @server.rtc_session()
 async def entrypoint(ctx): ...
+
 
 if __name__ == "__main__":
     cli.run_app(server)
@@ -430,9 +432,19 @@ from pipecat.workers.runner import WorkerRunner
 
 ct.init()
 
+
 async def run_bot(transport):
-    pipeline = Pipeline([transport.input(), stt, user_aggregator, llm, tts,
-                         transport.output(), assistant_aggregator])
+    pipeline = Pipeline(
+        [
+            transport.input(),
+            stt,
+            user_aggregator,
+            llm,
+            tts,
+            transport.output(),
+            assistant_aggregator,
+        ]
+    )
     worker = PipelineWorker(pipeline, conversation_id="call-123")
     runner = WorkerRunner()
     await runner.add_workers(worker)
@@ -514,6 +526,7 @@ from mcp.server.mcpserver import MCPServer
 ct.init()
 
 server = MCPServer("weather")
+
 
 @server.tool()
 def get_weather(city: str) -> str:
