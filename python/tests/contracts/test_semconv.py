@@ -14,6 +14,7 @@ from opentelemetry.exporter.otlp.proto.common.trace_encoder import encode_spans
 
 import confident_trace as ct
 from confident_trace._core.content import ContentPolicy
+from confident_trace._core.runtime import SEMCONV_VERSION
 from confident_trace._semconv import genai_v1_41_0 as ai
 
 REGISTRY = json.loads((ROOT / "spec/genai/1.41.0.json").read_text())
@@ -36,7 +37,7 @@ def test_generated_files_and_provenance():
         ai.SERVER_PORT
     ]["requirement_level"]
     shared = json.loads((ROOT / "spec/semconv.json").read_text())
-    assert shared["semconvVersion"] == ct.SEMCONV_VERSION
+    assert shared["semconvVersion"] == SEMCONV_VERSION
 
 
 @pytest.mark.parametrize("case", VECTORS["cases"], ids=lambda c: c["name"])
