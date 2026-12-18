@@ -92,7 +92,7 @@ class OwnedRuntime implements TraceRuntime {
 }
 
 // onEnding is newer than the minimum supported OTel SDK, which never calls it.
-type EndingProcessor = SpanProcessor & { onEnding?(span: Span): void };
+export type EndingProcessor = SpanProcessor & { onEnding?(span: Span): void };
 function fanout(processors: EndingProcessor[]): EndingProcessor {
   return {
     onStart: (span, parent) =>

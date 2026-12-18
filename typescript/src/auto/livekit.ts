@@ -11,6 +11,7 @@ import type { Foreign } from '@/auto/patch';
 import { SCOPE, uploadCallRecording } from '@/integrations/livekit';
 import type { LiveKitJobContext } from '@/integrations/livekit';
 import type { SpanProcessor } from '@opentelemetry/sdk-trace-base';
+import type { EndingProcessor } from '@/runtime/init';
 import { state } from '@/runtime/state';
 import { INTEGRATIONS } from '@/semconv/generated';
 
@@ -42,15 +43,16 @@ function shareProvider(provider: Foreign, options: Foreign): void {
     );
     return;
   }
-  const ours = owned.spanProcessor;
-  // The application's provider may shut down per call; ours keeps exporting.
-  register({
+  const ours: EndingProcessor = owned.spanProcessor;
+  const shared: EndingProcessor = {
     onStart: (span, parent) => ours.onStart(span, parent),
     onEnding: (span) => ours.onEnding?.(span),
     onEnd: (span) => ours.onEnd(span),
     forceFlush: () => ours.forceFlush(),
     shutdown: async () => {},
-  });
+  };
+  // The application's provider may shut down per call; ours keeps exporting.
+  register(shared);
   sharedProviders.add(provider);
 }
 
