@@ -155,7 +155,7 @@ def finish_reason(value):
 def connection(instance):
     """Read SDK configuration only; never infer providers from a model name."""
     client = get(instance, "_client", get(instance, "_api_client"))
-    base = get(client, "_base_url")
+    base = get(client, "_base_url", get(client, "_configured_base_url"))
     if base is not None and type(base) is not str:
         if type(base).__module__ in ("httpx", "httpx._urls", "httpx2", "httpx2._urls"):
             base = str(base)
