@@ -56,12 +56,15 @@ jobs:
             name: "Interoperability"
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/pip
-          key: ${{ runner.os }}-grouped-pip-${{ hashFiles('python/pyproject.toml', 'python/tests/constraints/*.txt', 'python/examples/mega/requirements.txt') }}
-          restore-keys: ${{ runner.os }}-grouped-pip-
       - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-suffix: ${{ matrix.suite }}
+          cache-dependency-glob: |
+            python/pyproject.toml
+            python/requirements/*.txt
+            python/tests/constraints/*.txt
+            python/examples/mega/requirements.txt
       - run: uv python install 3.10 3.11 3.12 3.13
       - name: Run all compatibility combinations
         run: python3 scripts/ci/run.py python "${{ matrix.suite }}"
