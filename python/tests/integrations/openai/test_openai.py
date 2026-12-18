@@ -47,6 +47,43 @@ def test_openai_chat(telemetry):
     client.close()
 
 
+def test_openai_raw_response_records_usage_and_output(telemetry):
+    from openai import OpenAI
+
+    exporter = enable(telemetry, "openai")
+    body = {
+        "id": "chat-1",
+        "object": "chat.completion",
+        "model": "gpt-test",
+        "created": 0,
+        "choices": [
+            {
+                "index": 0,
+                "message": {"role": "assistant", "content": "hello"},
+                "finish_reason": "stop",
+            }
+        ],
+        "usage": {"prompt_tokens": 2, "completion_tokens": 1, "total_tokens": 3},
+    }
+    client = OpenAI(
+        api_key="test",
+        http_client=httpx.Client(
+            transport=httpx.MockTransport(lambda r: httpx.Response(200, json=body))
+        ),
+    )
+    raw = client.chat.completions.with_raw_response.create(
+        model="gpt-test", messages=[{"role": "user", "content": "hi"}]
+    )
+    result = raw.parse()
+    assert result.choices[0].message.content == "hello"
+    assert raw.parse() is result
+    captured = spans(exporter)
+    assert len(captured) == 1
+    assert captured[0].attributes["gen_ai.usage.input_tokens"] == 2
+    assert captured[0].attributes["gen_ai.usage.output_tokens"] == 1
+    assert "hello" in captured[0].attributes["gen_ai.output.messages"]
+
+
 @pytest.mark.asyncio
 async def test_openai_async(telemetry):
     from openai import AsyncOpenAI
