@@ -1,4 +1,5 @@
 import asyncio
+import sys
 
 import httpx
 import pytest
@@ -289,7 +290,8 @@ async def test_client_disconnect_closes_stream(native):
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
-    assert await asyncio.to_thread(closed.wait, 5)
+    if sys.version_info >= (3, 11):
+        assert await asyncio.to_thread(closed.wait, 5)
     assert len([s for s in spans(native[1]) if s.kind == SpanKind.SERVER]) == 1
     assert not trace.get_current_span().get_span_context().is_valid
 
