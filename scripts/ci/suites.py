@@ -134,7 +134,9 @@ def python_owner(nodeid, profile):
     path = path.split("python/tests/")[-1]
     if path.startswith("tests/"):
         path = path[len("tests/") :]
-    if path.startswith(("core/", "contracts/")):
+    if path.startswith(("core/", "contracts/", "typing/")) or path == (
+        "integrations/test_structured_output.py"
+    ):
         return "core"
     direct = {
         "gateways": "openai",
