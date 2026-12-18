@@ -1,6 +1,9 @@
 # Generated layout is checked by scripts/ci/test_runner.py.
 name: TypeScript
-on: [push, pull_request]
+on:
+  pull_request:
+  push:
+    branches: [main]
 jobs:
   suite:
     name: ${{ matrix.name }}
