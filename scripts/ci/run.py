@@ -59,12 +59,11 @@ def python_case(suite, runtime, profile, deps, work, report, env, log):
     repo = work / "repo"
     copy_repository(repo)
     interpreter = run(["uv", "python", "find", runtime], repo, env, log, True).strip()
-    run([interpreter, "-m", "venv", str(work / "venv")], repo, env, log)
+    run(["uv", "venv", "--python", interpreter, str(work / "venv")], repo, env, log)
     python = str(
         work / "venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     )
-    pip = [python, "-m", "pip"]
-    install = pip + ["install"]
+    install = ["uv", "pip", "install", "--python", python]
     if profile == "base":
         run(
             install
@@ -113,10 +112,10 @@ def python_case(suite, runtime, profile, deps, work, report, env, log):
         )
     # Record the actual resolution, including latest's moving transitive deps.
     (report / "dependencies.txt").write_text(
-        run(pip + ["freeze"], repo, env, log, True)
+        run(["uv", "pip", "freeze", "--python", python], repo, env, log, True)
     )
     if profile != "base":
-        run(pip + ["check"], repo, env, log)
+        run(["uv", "pip", "check", "--python", python], repo, env, log)
     if suite == "quality":
         run([python, "-m", "ruff", "check", "python", "tools"], repo, env, log)
         run(
