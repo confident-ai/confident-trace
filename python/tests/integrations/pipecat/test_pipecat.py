@@ -17,6 +17,8 @@ def pipecat_environment():
     try:
         version("pipecat-ai")
     except PackageNotFoundError:
+        if sys.version_info < (3, 11):
+            pytest.skip("Pipecat requires Python 3.11+")
         pytest.skip("pipecat-ai is not installed")
     allowed = {
         "PATH",
