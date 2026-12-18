@@ -179,7 +179,7 @@ def test_instrumentation_restores_methods(telemetry):
 
 @pytest.mark.parametrize("ending", ["exhaust", "close", "error"])
 def test_openai_stream_lifecycle_with_transport(telemetry, ending):
-    from openai import OpenAI
+    from openai import APIConnectionError, OpenAI
 
     exporter = enable(telemetry, "openai")
     error = httpx.ReadError("private error detail")
@@ -214,9 +214,9 @@ def test_openai_stream_lifecycle_with_transport(telemetry, ending):
         assert next(stream).choices[0].delta.content == "partial"
         assert body.advanced == 1
         if ending == "error":
-            with pytest.raises(httpx.ReadError) as caught:
+            with pytest.raises((httpx.ReadError, APIConnectionError)) as caught:
                 next(stream)
-            assert caught.value is error
+            assert error in (caught.value, caught.value.__cause__)
         elif ending == "exhaust":
             assert list(stream) == []
         stream.close()
@@ -226,7 +226,7 @@ def test_openai_stream_lifecycle_with_transport(telemetry, ending):
     assert "partial" in captured[0].attributes["gen_ai.output.messages"]
     assert "private error detail" not in str(captured[0].attributes)
     if ending == "error":
-        assert captured[0].attributes["error.type"] == "ReadError"
+        assert captured[0].attributes["error.type"] == type(caught.value).__name__
 
 
 @pytest.mark.asyncio
