@@ -169,6 +169,7 @@ TELEMETRY_DEFINITIONS = {
     "integrations/pydantic_ai/_constants.py",
     "integrations/strands/_constants.py",
     "integrations/livekit/_constants.py",
+    "integrations/pipecat/_constants.py",
     "integrations/openai_agents/_constants.py",
     "integrations/claude_agent_sdk/_constants.py",
     "integrations/mcp/_constants.py",
