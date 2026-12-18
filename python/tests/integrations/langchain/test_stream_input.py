@@ -5,6 +5,10 @@ import json
 import unittest
 from uuid import uuid4
 
+import pytest
+
+pytest.importorskip("langchain_core")
+
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
