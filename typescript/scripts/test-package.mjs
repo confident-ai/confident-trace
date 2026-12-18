@@ -227,6 +227,7 @@ try {
   );
   run('pnpm', [
     'install',
+    '--no-frozen-lockfile',
     '--prefer-offline',
     '--ignore-scripts',
     '--config.confirmModulesPurge=false',
