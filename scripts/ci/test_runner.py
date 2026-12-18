@@ -121,7 +121,7 @@ class GroupingTests(unittest.TestCase):
             results = execute_cases(
                 [(str(n), "base", "latest") for n in range(1, 5)], execute, output
             )
-            self.assertEqual(attempted, ["1", "2", "3", "4"])
+            self.assertEqual(sorted(attempted), ["1", "2", "3", "4"])
             self.assertEqual(
                 [r["result"] for r in results], ["failed", "failed", "failed", "passed"]
             )

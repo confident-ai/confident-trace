@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from suites import MINIMUM, PYTHON, REQUIRED, TYPESCRIPT, combinations
@@ -235,44 +236,52 @@ def typescript_case(suite, runtime, profile, deps, work, report, env, log):
     run(["node", "scripts/ci-suite.mjs", suite, str(report)], cwd, env, log)
 
 
+def execute_case(row, execute, output):
+    runtime, profile, deps = row
+    name = f"{runtime}-{profile}-{deps}"
+    report = output / name
+    if report.exists():
+        shutil.rmtree(report)
+    report.mkdir(parents=True)
+    start = time.monotonic()
+    record = {
+        "runtime": runtime,
+        "profile": profile,
+        "dependencies": deps,
+        "log": f"{name}/run.log",
+    }
+    try:
+        with (report / "run.log").open("w") as log:
+            execute(runtime, profile, deps, report, log)
+        record["result"] = "passed"
+    except Exception as error:
+        record.update(result="failed", error=str(error))
+        with (report / "run.log").open("a") as log:
+            print(f"\nERROR: {error}", file=log)
+    record["seconds"] = round(time.monotonic() - start, 1)
+    # Logs stay in artifacts; show a useful tail without flooding Actions.
+    tail = "\n".join((report / "run.log").read_text().splitlines()[-25:])
+    print(
+        f"::group::{name}\n{tail}\n{name}: {record['result']} ({record['seconds']}s)\n::endgroup::",
+        flush=True,
+    )
+    return record
+
+
 def execute_cases(rows, execute, output):
-    """Always attempt the next combination and persist partial failure results."""
-    results = []
+    """Always attempt every combination and persist partial failure results."""
     output.mkdir(parents=True, exist_ok=True)
-    for runtime, profile, deps in rows:
-        name = f"{runtime}-{profile}-{deps}"
-        report = output / name
-        if report.exists():
-            shutil.rmtree(report)
-        report.mkdir(parents=True)
-        start = time.monotonic()
-        record = {
-            "runtime": runtime,
-            "profile": profile,
-            "dependencies": deps,
-            "log": f"{name}/run.log",
+    finished = {}
+    with ThreadPoolExecutor(max_workers=os.cpu_count() or 1) as pool:
+        futures = {
+            pool.submit(execute_case, row, execute, output): index
+            for index, row in enumerate(rows)
         }
-        print(f"::group::{name}", flush=True)
-        try:
-            with (report / "run.log").open("w") as log:
-                execute(runtime, profile, deps, report, log)
-            record["result"] = "passed"
-        except Exception as error:
-            record.update(result="failed", error=str(error))
-            with (report / "run.log").open("a") as log:
-                print(f"\nERROR: {error}", file=log)
-        record["seconds"] = round(time.monotonic() - start, 1)
-        results.append(record)
-        (output / "results.json").write_text(json.dumps(results, indent=2) + "\n")
-        # Logs stay in artifacts; show a useful tail without flooding Actions.
-        print(
-            "\n".join((report / "run.log").read_text().splitlines()[-25:]), flush=True
-        )
-        print(
-            f"{name}: {record['result']} ({record['seconds']}s)\n::endgroup::",
-            flush=True,
-        )
-    return results
+        for future in as_completed(futures):
+            finished[futures[future]] = future.result()
+            results = [finished[i] for i in sorted(finished)]
+            (output / "results.json").write_text(json.dumps(results, indent=2) + "\n")
+    return [finished[i] for i in sorted(finished)]
 
 
 def main():
