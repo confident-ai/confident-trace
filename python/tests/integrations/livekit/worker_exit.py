@@ -54,6 +54,7 @@ def child(path):
         # The real worker ends its root before invoking JobContext._on_cleanup.
         ctx = SimpleNamespace(
             _early_log_handler=None,
+            _hosted_output=None,
             _recording_initialized=False,
             _tempdir=SimpleNamespace(cleanup=lambda: None),
             _telemetry_state=None,
