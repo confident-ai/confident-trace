@@ -203,6 +203,10 @@ try {
     '@openai/agents',
     '@livekit/agents',
     '@livekit/agents-plugin-openai',
+    '@google/adk',
+    '@modelcontextprotocol/sdk',
+    '@modelcontextprotocol/client',
+    '@modelcontextprotocol/server',
     '@mastra/core',
     '@mastra/observability',
     'ai',
@@ -223,6 +227,7 @@ try {
   );
   run('pnpm', [
     'install',
+    '--no-frozen-lockfile',
     '--prefer-offline',
     '--ignore-scripts',
     '--config.confirmModulesPurge=false',

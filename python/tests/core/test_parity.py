@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 import pytest
+from conftest import otlp_settings
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
@@ -419,7 +420,7 @@ def test_project_auth_overrides_default_header_and_disabled_is_noop(monkeypatch)
     try:
         with ct.project_context(api_key="default"):
             exporter = rt.processor.delegate.routes["default"].processor.span_exporter
-            assert exporter._headers["x-confident-api-key"] == "default"
+            assert otlp_settings(exporter).headers["x-confident-api-key"] == "default"
         monkeypatch.setenv("OTEL_SDK_DISABLED", "true")
         with ct.project_context(api_key="disabled"):
             assert "disabled" not in rt.processor.delegate.routes

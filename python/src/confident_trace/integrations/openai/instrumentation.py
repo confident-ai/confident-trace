@@ -30,8 +30,16 @@ def begin(params, instance=None):
     )
 
 
+def parsed_response(op, value):
+    from openai._legacy_response import LegacyAPIResponse
+
+    if type(value) is LegacyAPIResponse and not value._stream:
+        value = value.parse()
+    response(op, value)
+
+
 def finish(op, value):
-    return finish_call(op, value, response, Accumulator)
+    return finish_call(op, value, parsed_response, Accumulator)
 
 
 def instrument(runtime):

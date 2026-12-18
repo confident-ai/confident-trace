@@ -17,12 +17,18 @@ from pipecat.processors.audio.audio_buffer_processor import AudioBufferProcessor
 ct.init()
 
 audio = AudioBufferProcessor(num_channels=2, auto_start_recording=True)
-pipeline = Pipeline([
-    transport.input(), stt, user_aggregator, llm, tts,
-    transport.output(),
-    audio,                     # after output, so it hears both sides
-    assistant_aggregator,
-])
+pipeline = Pipeline(
+    [
+        transport.input(),
+        stt,
+        user_aggregator,
+        llm,
+        tts,
+        transport.output(),
+        audio,  # after output, so it hears both sides
+        assistant_aggregator,
+    ]
+)
 worker = PipelineWorker(pipeline)
 ```
 

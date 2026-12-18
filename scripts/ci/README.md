@@ -40,7 +40,8 @@ selecting tests. `collection_plugin.py` records every collected node ID and its
 owner, including all parameters. Unrecognized test families fail collection.
 The partition preserves all original test/environment pairings:
 
-- Core and contracts belong to Core in all environments.
+- Core, contracts, typing and the cross-provider structured output tests belong
+  to Core in all environments.
 - Provider tests belong to their provider row in all environments.
 - Framework tests belong to their integration row in its original home environment.
 - Tests of frameworks in *other* environments belong to Interoperability. This

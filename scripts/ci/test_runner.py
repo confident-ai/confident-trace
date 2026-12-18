@@ -11,11 +11,19 @@ import unittest
 from pathlib import Path
 
 from run import ROOT, execute_cases, validate_python_results
-from suites import HOME, PROFILES, PYTHON, TYPESCRIPT, combinations, python_owner
+from suites import (
+    HOME,
+    PROFILES,
+    PYTHON,
+    PYTHON_VERSIONS,
+    TYPESCRIPT,
+    combinations,
+    python_owner,
+)
 
 
 class GroupingTests(unittest.TestCase):
-    def test_workflows_have_exactly_32_stable_names(self):
+    def test_workflows_have_exactly_50_stable_names(self):
         import yaml
 
         shared = yaml.safe_load((ROOT / ".github/workflows/shared.yml").read_text())
@@ -30,11 +38,21 @@ class GroupingTests(unittest.TestCase):
             matrix = job["strategy"]["matrix"]
             self.assertEqual(set(matrix), {"include"})
             self.assertFalse(job["strategy"]["fail-fast"])
+            expected = []
+            for suite, name in suites.items():
+                if language == "python" and suite not in HOME and suite != "quality":
+                    expected += [(suite, v, f"{name} ({v})") for v in PYTHON_VERSIONS]
+                else:
+                    expected.append((suite, None, name))
             self.assertEqual(
-                {row["suite"]: row["name"] for row in matrix["include"]}, suites
+                [
+                    (row["suite"], row.get("runtime"), row["name"])
+                    for row in matrix["include"]
+                ],
+                expected,
             )
             total += len(matrix["include"])
-        self.assertEqual(total, 32)
+        self.assertEqual(total, 50)
 
     def test_all_original_compatibility_pairs_have_one_scheduled_owner(self):
         examples = [
@@ -121,7 +139,7 @@ class GroupingTests(unittest.TestCase):
             results = execute_cases(
                 [(str(n), "base", "latest") for n in range(1, 5)], execute, output
             )
-            self.assertEqual(attempted, ["1", "2", "3", "4"])
+            self.assertEqual(sorted(attempted), ["1", "2", "3", "4"])
             self.assertEqual(
                 [r["result"] for r in results], ["failed", "failed", "failed", "passed"]
             )

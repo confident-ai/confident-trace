@@ -1,2 +1,2 @@
 # Development and CI only; not published as package dependencies.
-livekit-agents[openai]
+livekit-agents[openai]>=1.8.3

@@ -1,4 +1,4 @@
-"""Stable check ownership; runtime/dependency variants never become CI jobs."""
+"""Stable check ownership; only suites spanning every profile split by runtime."""
 
 PYTHON_VERSIONS = ("3.10", "3.11", "3.12", "3.13")
 NODE_VERSIONS = ("22", "24")
@@ -134,7 +134,9 @@ def python_owner(nodeid, profile):
     path = path.split("python/tests/")[-1]
     if path.startswith("tests/"):
         path = path[len("tests/") :]
-    if path.startswith(("core/", "contracts/")):
+    if path.startswith(("core/", "contracts/", "typing/")) or path == (
+        "integrations/test_structured_output.py"
+    ):
         return "core"
     direct = {
         "gateways": "openai",

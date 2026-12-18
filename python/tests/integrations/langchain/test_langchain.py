@@ -363,9 +363,7 @@ def test_checkpoint_interrupt_resume_and_separate_turns(tracing):
     assert json.loads(asked[0].attributes["confident.span.output"]) == {
         "__interrupt__": ["question"]
     }
-    assert json.loads(asked[1].attributes["confident.span.output"]) == {
-        "answer": "yes"
-    }
+    assert json.loads(asked[1].attributes["confident.span.output"]) == {"answer": "yes"}
     assert not bridge.runs
 
 
@@ -892,36 +890,48 @@ def test_extraction_failure_is_fail_open(tracing, monkeypatch, caplog):
 
 
 def test_graph_integration_label_and_isolation(tracing):
-    from langgraph.graph import StateGraph, START, END
     from langchain_core.language_models.fake_chat_models import FakeListChatModel
-    from langchain_core.prompts import ChatPromptTemplate
     from langchain_core.output_parsers import StrOutputParser
+    from langchain_core.prompts import ChatPromptTemplate
+    from langgraph.graph import END, START, StateGraph
 
     _, exporter, _, _ = tracing
-    chain = ChatPromptTemplate.from_template('Explain {topic}.') | FakeListChatModel(responses=['Answer']) | StrOutputParser()
+    chain = (
+        ChatPromptTemplate.from_template("Explain {topic}.")
+        | FakeListChatModel(responses=["Answer"])
+        | StrOutputParser()
+    )
 
     def node(state):
-        return {'topic': chain.invoke(state)}
+        return {"topic": chain.invoke(state)}
 
-    graph = StateGraph(dict).add_node('answer', node).add_edge(START, 'answer').add_edge('answer', END).compile(name='Custom graph name')
-    graph.invoke({'topic': 'volcanoes'})
-    list(graph.stream({'topic': 'penguins'}))
+    graph = (
+        StateGraph(dict)
+        .add_node("answer", node)
+        .add_edge(START, "answer")
+        .add_edge("answer", END)
+        .compile(name="Custom graph name")
+    )
+    graph.invoke({"topic": "volcanoes"})
+    list(graph.stream({"topic": "penguins"}))
 
     async def run():
-        await graph.ainvoke({'topic': 'bees'})
-        return [chunk async for chunk in graph.astream({'topic': 'owls'})]
+        await graph.ainvoke({"topic": "bees"})
+        return [chunk async for chunk in graph.astream({"topic": "owls"})]
 
     asyncio.run(run())
-    chain.invoke({'topic': 'standalone'})
+    chain.invoke({"topic": "standalone"})
     captured = spans(exporter)
     roots = [s for s in captured if s.parent is None]
     assert len(roots) == 5
     for root in roots:
-        expected = 'LangGraph' if root.name == 'Custom graph name' else 'LangChain'
+        expected = "LangGraph" if root.name == "Custom graph name" else "LangChain"
         members = [s for s in captured if s.context.trace_id == root.context.trace_id]
-        assert all(s.attributes.get('confident.span.integration') == expected for s in members)
-        prompt = next(s for s in members if s.name == 'ChatPromptTemplate')
-        assert '[unsupported]' not in prompt.attributes['confident.span.output']
+        assert all(
+            s.attributes.get("confident.span.integration") == expected for s in members
+        )
+        prompt = next(s for s in members if s.name == "ChatPromptTemplate")
+        assert "[unsupported]" not in prompt.attributes["confident.span.output"]
 
 
 def test_graph_message_state_is_a_flat_message_list(tracing):
@@ -980,7 +990,9 @@ def test_graph_commands_and_sends_are_tagged_objects(tracing):
         .compile()
         .invoke({"messages": [HumanMessage("hi")], "step": 0})
     )
-    assert json.loads(named(exporter, "route")[0].attributes["confident.span.output"]) == {
+    assert json.loads(
+        named(exporter, "route")[0].attributes["confident.span.output"]
+    ) == {
         "type": "command",
         "goto": "done",
         "update": {
@@ -999,20 +1011,25 @@ def test_graph_commands_and_sends_are_tagged_objects(tracing):
         StateGraph(Fanout)
         .add_node("work", lambda state: {"out": [state["item"]]})
         .add_conditional_edges(
-            START, lambda state: [Send("work", {"item": i}) for i in state["items"]], ["work"]
+            START,
+            lambda state: [Send("work", {"item": i}) for i in state["items"]],
+            ["work"],
         )
         .add_edge("work", END)
         .compile()
         .invoke({"items": ["x", "y"], "out": []})
     )
     outputs = [s.attributes.get("confident.span.output", "") for s in spans(exporter)]
-    assert json.dumps(
-        [
-            {"type": "send", "node": "work", "arg": {"item": "x"}},
-            {"type": "send", "node": "work", "arg": {"item": "y"}},
-        ],
-        separators=(",", ":"),
-    ) in outputs
+    assert (
+        json.dumps(
+            [
+                {"type": "send", "node": "work", "arg": {"item": "x"}},
+                {"type": "send", "node": "work", "arg": {"item": "y"}},
+            ],
+            separators=(",", ":"),
+        )
+        in outputs
+    )
 
     class Asked(TypedDict):
         answer: str

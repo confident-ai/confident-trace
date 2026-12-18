@@ -51,7 +51,11 @@ with turn(thread_id="chat"), project_context(api_key="key"), suppress_tracing():
 
 async def scopes() -> None:
     result: str = await asynchronous(1)
-    async with turn(thread={"id": "chat"}), project_context(api_key="key"), suppress_tracing():
+    async with (
+        turn(thread={"id": "chat"}),
+        project_context(api_key="key"),
+        suppress_tracing(),
+    ):
         async with span(type="agent") as current:
             current.set_attribute("result", result)
 

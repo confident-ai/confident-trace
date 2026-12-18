@@ -72,6 +72,10 @@ def llm(*, tools=False, stream=False, fail=False, wait=None):
     calls = []
 
     def respond(request):
+        if request.url.path.endswith("/responses/input_tokens"):
+            return httpx.Response(
+                200, json={"object": "response.input_tokens", "input_tokens": 11}
+            )
         data = json.loads(request.content)
         calls.append(data)
         if wait:

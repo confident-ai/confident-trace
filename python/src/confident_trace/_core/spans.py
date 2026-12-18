@@ -468,19 +468,18 @@ class Operation:
         self._captured_inputs = captured
 
     def output(self, value):
-        if confident.SPAN_OUTPUT not in _WRITES.get(
-            self.span, ()
-        ) and confident.SPAN_OUTPUT not in (
-            getattr(self.span, "attributes", None) or {}
-        ):
-            content(self.span, confident.SPAN_OUTPUT, value)
-        if (
-            self.is_entry
-            and confident.TRACE_OUTPUT not in _WRITES.get(self.span, ())
-            and confident.TRACE_OUTPUT
-            not in (getattr(self.span, "attributes", None) or {})
-        ):
-            content(self.span, confident.TRACE_OUTPUT, value)
+        captured = getattr(self, "_captured_outputs", set())
+        keys = [confident.SPAN_OUTPUT]
+        if self.is_entry:
+            keys.append(confident.TRACE_OUTPUT)
+        for key in keys:
+            if key in _WRITES.get(self.span, ()):
+                continue
+            attrs = getattr(self.span, "attributes", None) or {}
+            if key not in attrs or key in captured:
+                content(self.span, key, value)
+                captured.add(key)
+        self._captured_outputs = captured
 
     def end(self, error=None):
         if self.ended:

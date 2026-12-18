@@ -348,7 +348,9 @@ trace updates, span updates, and turn creation. They export as
 independent of content capture. Evaluation IDs remain trace-level fields.
 
 ```python
-with trace_context(metric_collection="answer-checks", test_case_id="case-1", turn_id="turn-1"):
+with trace_context(
+    metric_collection="answer-checks", test_case_id="case-1", turn_id="turn-1"
+):
     with span("retrieve", metric_collection="retrieval-checks"):
         update_span(metric_collection="updated-retrieval-checks")
         update_trace(metric_collection="updated-answer-checks")
@@ -395,9 +397,11 @@ instrumentation is enabled by default. Initialize before importing function alia
 
 ```python
 import confident_trace as ct
+
 ct.init(instrumentations=("litellm", "openai"))
 
 import litellm
+
 response = litellm.completion(
     model="openai/gpt-4o-mini",
     messages=[{"role": "user", "content": "Hello"}],
@@ -436,9 +440,11 @@ OpenRouter instrumentation is enabled by default, or select it explicitly:
 
 ```python
 import confident_trace as ct
+
 ct.init(instrumentations=("openrouter", "openai"))
 
 from openrouter import OpenRouter
+
 with OpenRouter(api_key="...") as client:
     result = client.chat.send(
         model="openai/gpt-4o-mini",
@@ -471,9 +477,11 @@ Portkey instrumentation is enabled by default, or select it explicitly:
 
 ```python
 import confident_trace as ct
+
 ct.init(instrumentations=("portkey", "openai"))
 
 from portkey_ai import Portkey
+
 with Portkey(api_key="...", provider="@openai-prod") as client:
     result = client.chat.completions.create(
         model="gpt-4o-mini",
@@ -512,10 +520,12 @@ instrumentation. Register each client's full base URL explicitly:
 import confident_trace as ct
 from openai import OpenAI
 
-ct.init(bifrost_proxy_urls=[
-    "http://localhost:8080/openai",
-    "http://localhost:8080/anthropic",
-])
+ct.init(
+    bifrost_proxy_urls=[
+        "http://localhost:8080/openai",
+        "http://localhost:8080/anthropic",
+    ]
+)
 client = OpenAI(base_url="http://localhost:8080/openai", api_key="<virtual-key>")
 client.chat.completions.create(model="openai/gpt-4o-mini", messages=[])
 ```

@@ -10,10 +10,11 @@
     "exports resumed Mastra spans without needing prior start events": "mastra",
     "applies Mastra privacy and preserves failure status without exception text": "mastra",
     "Mastra shutdown is idempotent and does not shut down the application OTel provider": "mastra",
-    "omits multimodal payloads and keeps existing third-party spans unchanged": "vercel-ai",
     "ends AI SDK streams on an SDK abort without changing callback behavior": "vercel-ai",
     "respects disabled tracing in both framework integrations": "core",
-    "respects Mastra sampling, redaction, events and exporter resource precedence": "mastra"
+    "respects Mastra sampling, redaction, events and exporter resource precedence": "mastra",
+    "rebuilds upstream media through our budget and leaves third-party spans unchanged": "vercel-ai",
+    "names a Mastra tool span by its tool, not its title": "mastra"
   },
   "tests/integrations/providers.test.ts": {
     "captures chat using the real SDK and keeps parentage": "openai",
@@ -37,6 +38,15 @@
     "suppresses nested provider calls and preserves later patches on restoration": "core",
     "captures Anthropic tool fragments and Google complete tool calls": "core",
     "keeps concurrent provider requests under their own parents": "openai",
-    "preserves initialization privacy when only a content limit is overridden": "openai"
+    "preserves initialization privacy when only a content limit is overridden": "openai",
+    "keeps the tool calls and results in a Responses input": "openai",
+    "captures the requested chat output schema": "openai",
+    "captures the requested responses output schema": "openai",
+    "captures the requested anthropic output schema": "anthropic",
+    "captures the requested google responseJsonSchema output schema": "google-genai",
+    "captures the requested google responseSchema output schema": "google-genai",
+    "omits the output schema without content capture or over the byte limit": "openai",
+    "records the error class and HTTP status of a failed provider call": "openai",
+    "keeps provider_error for non-Error throws and bare Errors, and omits a missing status": "openai"
   }
 }

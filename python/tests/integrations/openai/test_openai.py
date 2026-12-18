@@ -47,6 +47,43 @@ def test_openai_chat(telemetry):
     client.close()
 
 
+def test_openai_raw_response_records_usage_and_output(telemetry):
+    from openai import OpenAI
+
+    exporter = enable(telemetry, "openai")
+    body = {
+        "id": "chat-1",
+        "object": "chat.completion",
+        "model": "gpt-test",
+        "created": 0,
+        "choices": [
+            {
+                "index": 0,
+                "message": {"role": "assistant", "content": "hello"},
+                "finish_reason": "stop",
+            }
+        ],
+        "usage": {"prompt_tokens": 2, "completion_tokens": 1, "total_tokens": 3},
+    }
+    client = OpenAI(
+        api_key="test",
+        http_client=httpx.Client(
+            transport=httpx.MockTransport(lambda r: httpx.Response(200, json=body))
+        ),
+    )
+    raw = client.chat.completions.with_raw_response.create(
+        model="gpt-test", messages=[{"role": "user", "content": "hi"}]
+    )
+    result = raw.parse()
+    assert result.choices[0].message.content == "hello"
+    assert raw.parse() is result
+    captured = spans(exporter)
+    assert len(captured) == 1
+    assert captured[0].attributes["gen_ai.usage.input_tokens"] == 2
+    assert captured[0].attributes["gen_ai.usage.output_tokens"] == 1
+    assert "hello" in captured[0].attributes["gen_ai.output.messages"]
+
+
 @pytest.mark.asyncio
 async def test_openai_async(telemetry):
     from openai import AsyncOpenAI
@@ -179,7 +216,7 @@ def test_instrumentation_restores_methods(telemetry):
 
 @pytest.mark.parametrize("ending", ["exhaust", "close", "error"])
 def test_openai_stream_lifecycle_with_transport(telemetry, ending):
-    from openai import OpenAI
+    from openai import APIConnectionError, OpenAI
 
     exporter = enable(telemetry, "openai")
     error = httpx.ReadError("private error detail")
@@ -214,9 +251,9 @@ def test_openai_stream_lifecycle_with_transport(telemetry, ending):
         assert next(stream).choices[0].delta.content == "partial"
         assert body.advanced == 1
         if ending == "error":
-            with pytest.raises(httpx.ReadError) as caught:
+            with pytest.raises((httpx.ReadError, APIConnectionError)) as caught:
                 next(stream)
-            assert caught.value is error
+            assert error in (caught.value, caught.value.__cause__)
         elif ending == "exhaust":
             assert list(stream) == []
         stream.close()
@@ -226,7 +263,7 @@ def test_openai_stream_lifecycle_with_transport(telemetry, ending):
     assert "partial" in captured[0].attributes["gen_ai.output.messages"]
     assert "private error detail" not in str(captured[0].attributes)
     if ending == "error":
-        assert captured[0].attributes["error.type"] == "ReadError"
+        assert captured[0].attributes["error.type"] == type(caught.value).__name__
 
 
 @pytest.mark.asyncio

@@ -1,6 +1,9 @@
 # Generated layout is checked by scripts/ci/test_runner.py.
 name: Python
-on: [push, pull_request]
+on:
+  pull_request:
+  push:
+    branches: [main]
 jobs:
   suite:
     name: ${{ matrix.name }}
@@ -11,13 +14,53 @@ jobs:
       matrix:
         include:
           - suite: openai
-            name: "OpenAI"
+            runtime: "3.10"
+            name: "OpenAI (3.10)"
+          - suite: openai
+            runtime: "3.11"
+            name: "OpenAI (3.11)"
+          - suite: openai
+            runtime: "3.12"
+            name: "OpenAI (3.12)"
+          - suite: openai
+            runtime: "3.13"
+            name: "OpenAI (3.13)"
           - suite: anthropic
-            name: "Anthropic"
+            runtime: "3.10"
+            name: "Anthropic (3.10)"
+          - suite: anthropic
+            runtime: "3.11"
+            name: "Anthropic (3.11)"
+          - suite: anthropic
+            runtime: "3.12"
+            name: "Anthropic (3.12)"
+          - suite: anthropic
+            runtime: "3.13"
+            name: "Anthropic (3.13)"
           - suite: google-genai
-            name: "Google GenAI"
+            runtime: "3.10"
+            name: "Google GenAI (3.10)"
+          - suite: google-genai
+            runtime: "3.11"
+            name: "Google GenAI (3.11)"
+          - suite: google-genai
+            runtime: "3.12"
+            name: "Google GenAI (3.12)"
+          - suite: google-genai
+            runtime: "3.13"
+            name: "Google GenAI (3.13)"
           - suite: bedrock
-            name: "Bedrock"
+            runtime: "3.10"
+            name: "Bedrock (3.10)"
+          - suite: bedrock
+            runtime: "3.11"
+            name: "Bedrock (3.11)"
+          - suite: bedrock
+            runtime: "3.12"
+            name: "Bedrock (3.12)"
+          - suite: bedrock
+            runtime: "3.13"
+            name: "Bedrock (3.13)"
           - suite: google-adk
             name: "Google ADK"
           - suite: agentcore
@@ -49,28 +92,51 @@ jobs:
           - suite: smolagents
             name: "smolagents"
           - suite: core
-            name: "Core"
+            runtime: "3.10"
+            name: "Core (3.10)"
+          - suite: core
+            runtime: "3.11"
+            name: "Core (3.11)"
+          - suite: core
+            runtime: "3.12"
+            name: "Core (3.12)"
+          - suite: core
+            runtime: "3.13"
+            name: "Core (3.13)"
           - suite: quality
             name: "Build & quality"
           - suite: interop
-            name: "Interoperability"
+            runtime: "3.10"
+            name: "Interoperability (3.10)"
+          - suite: interop
+            runtime: "3.11"
+            name: "Interoperability (3.11)"
+          - suite: interop
+            runtime: "3.12"
+            name: "Interoperability (3.12)"
+          - suite: interop
+            runtime: "3.13"
+            name: "Interoperability (3.13)"
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/pip
-          key: ${{ runner.os }}-grouped-pip-${{ hashFiles('python/pyproject.toml', 'python/tests/constraints/*.txt', 'python/examples/mega/requirements.txt') }}
-          restore-keys: ${{ runner.os }}-grouped-pip-
       - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-suffix: ${{ matrix.suite }}
+          cache-dependency-glob: |
+            python/pyproject.toml
+            python/requirements/*.txt
+            python/tests/constraints/*.txt
+            python/examples/mega/requirements.txt
       - run: uv python install 3.10 3.11 3.12 3.13
       - name: Run all compatibility combinations
-        run: python3 scripts/ci/run.py python "${{ matrix.suite }}"
+        run: python3 scripts/ci/run.py python "${{ matrix.suite }}" ${{ matrix.runtime && format('--runtime {0}', matrix.runtime) || '' }}
       - name: Upload results and logs
         id: reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: python-${{ matrix.suite }}
+          name: python-${{ matrix.suite }}${{ matrix.runtime && format('-{0}', matrix.runtime) || '' }}
           path: ci-results/python/${{ matrix.suite }}/
           if-no-files-found: error
       - name: Link reports

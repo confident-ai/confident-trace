@@ -1,5 +1,6 @@
 """Conformance is tested on exported OTLP, not merely constant names."""
 
+import base64
 import hashlib
 import json
 import subprocess
@@ -13,6 +14,7 @@ from opentelemetry.exporter.otlp.proto.common.trace_encoder import encode_spans
 
 import confident_trace as ct
 from confident_trace._core.content import ContentPolicy
+from confident_trace._core.runtime import SEMCONV_VERSION
 from confident_trace._semconv import genai_v1_41_0 as ai
 
 REGISTRY = json.loads((ROOT / "spec/genai/1.41.0.json").read_text())
@@ -23,8 +25,8 @@ def test_generated_files_and_provenance():
     subprocess.run(
         [sys.executable, str(ROOT / "tools/generate_genai.py"), "--check"], check=True
     )
-    release = json.loads((ROOT / "spec/releases/python-0.1.13.json").read_text())
-    assert ct.__version__ == release["version"] == "0.1.13"
+    release = json.loads((ROOT / "spec/releases/python-0.1.16.json").read_text())
+    assert ct.__version__ == release["version"]
     assert REGISTRY["upstream"]["commit"] == "e018fe6f91862f5ed63c082f87697cddac596784"
     assert REGISTRY["upstream"]["tag"] == "v1.41.0"
     for source in REGISTRY["sources"].values():
@@ -35,7 +37,7 @@ def test_generated_files_and_provenance():
         ai.SERVER_PORT
     ]["requirement_level"]
     shared = json.loads((ROOT / "spec/semconv.json").read_text())
-    assert shared["semconvVersion"] == ct.SEMCONV_VERSION
+    assert shared["semconvVersion"] == SEMCONV_VERSION
 
 
 @pytest.mark.parametrize("case", VECTORS["cases"], ids=lambda c: c["name"])
@@ -282,7 +284,11 @@ def test_google_part_union_and_enum_response(telemetry):
     messages = json.loads(attributes[ai.GEN_AI_INPUT_MESSAGES])
     assert len(messages) == 1
     assert messages[0]["parts"][0]["content"] == "hello"
-    assert messages[0]["parts"][1]["content_omitted"] is True
+    assert messages[0]["parts"][1] == {
+        "type": "blob",
+        "mime_type": "image/png",
+        "content": base64.b64encode(b"binary-secret").decode(),
+    }
     assert "binary-secret" not in str(attributes)
 
 

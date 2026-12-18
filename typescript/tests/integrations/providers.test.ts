@@ -780,7 +780,7 @@ it('records the error class and HTTP status of a failed provider call', async ()
   await expect(
     openai().chat.completions.create({
       model: 'test-model',
-      messages: [{ role: 'user', content: 'secret' }],
+      messages: [{ role: 'user', content: 'hi' }],
     }),
   ).rejects.toThrow();
   const span = exporter.getFinishedSpans()[0]!;

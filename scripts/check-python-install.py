@@ -2,8 +2,8 @@
 
 import os
 import subprocess
+import sys
 import tempfile
-import venv
 import zipfile
 from email.parser import BytesParser
 from pathlib import Path
@@ -70,7 +70,12 @@ print('Base-only Python init, HTTP/gRPC exporters, span, flush and shutdown pass
 """
 with tempfile.TemporaryDirectory(prefix="confident-python-install-") as directory:
     target = Path(directory)
-    venv.EnvBuilder(with_pip=True).create(target / "venv")
+    base = Path(sys.base_prefix) / (
+        "python.exe"
+        if os.name == "nt"
+        else f"bin/python{sys.version_info[0]}.{sys.version_info[1]}"
+    )
+    subprocess.run([str(base), "-m", "venv", str(target / "venv")], check=True, env=env)
     python = (
         target / "venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     )
