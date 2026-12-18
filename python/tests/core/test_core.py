@@ -2,7 +2,7 @@ import asyncio
 import json
 
 import pytest
-from conftest import spans
+from conftest import otlp_settings, spans
 from opentelemetry import trace as otel
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
@@ -293,8 +293,9 @@ def test_configuration(monkeypatch):
     )
     exporter = rt.processor.delegate.span_exporter
     assert exporter._endpoint == "https://otel.confident-ai.com/v1/traces"
-    assert exporter._timeout == 2
-    assert exporter._headers == {"specific": "two", "x-confident-api-key": "test-key"}
+    settings = otlp_settings(exporter)
+    assert settings.timeout == 2
+    assert settings.headers == {"specific": "two", "x-confident-api-key": "test-key"}
     ct.shutdown()
 
 
@@ -318,7 +319,6 @@ def test_thread_id_groups_traces_without_changing_parentage(telemetry):
 def test_resource_env_and_explicit_exporter_precedence(monkeypatch):
     ct.shutdown()
     from opentelemetry import trace as api
-    from opentelemetry.exporter.otlp.proto.http import Compression
 
     holder = [api.ProxyTracerProvider()]
     monkeypatch.setattr(api, "get_tracer_provider", lambda: holder[0])
@@ -337,8 +337,8 @@ def test_resource_env_and_explicit_exporter_precedence(monkeypatch):
     assert rt.provider.resource.attributes["service.name"] == "explicit"
     assert rt.provider.resource.attributes["confident.trace.environment"] == "staging"
     assert exporter._endpoint == "https://otel.confident-ai.com/v1/traces"
-    assert exporter._compression == Compression.Gzip
-    assert exporter._certificate_file == "/tmp/test-ca.pem"
+    assert otlp_settings(exporter).compression == "gzip"
+    assert otlp_settings(exporter).certificate_file == "/tmp/test-ca.pem"
     ct.shutdown()
     rt = ct.init(
         endpoint="http://localhost:5555/exact",
@@ -349,13 +349,12 @@ def test_resource_env_and_explicit_exporter_precedence(monkeypatch):
     assert (
         rt.processor.delegate.span_exporter._endpoint == "http://localhost:5555/exact"
     )
-    assert rt.processor.delegate.span_exporter._timeout == 1
+    assert otlp_settings(rt.processor.delegate.span_exporter).timeout == 1
     ct.shutdown()
 
 
 def test_payloads_are_compressed_unless_opted_out(monkeypatch):
     ct.shutdown()
-    from opentelemetry.exporter.otlp.proto.http import Compression
 
     for name in (
         "OTEL_EXPORTER_OTLP_COMPRESSION",
@@ -366,18 +365,18 @@ def test_payloads_are_compressed_unless_opted_out(monkeypatch):
     def compression_of(**kwargs):
         ct.shutdown()
         rt = ct.init(instrumentations=(), **kwargs)
-        value = rt.processor.delegate.span_exporter._compression
+        value = otlp_settings(rt.processor.delegate.span_exporter).compression
         ct.shutdown()
         return value
 
-    assert compression_of() == Compression.Gzip
-    assert compression_of(compression="none") == Compression.NoCompression
+    assert compression_of() == "gzip"
+    assert compression_of(compression="none") == "none"
     monkeypatch.setenv("OTEL_EXPORTER_OTLP_COMPRESSION", "none")
-    assert compression_of() == Compression.NoCompression
-    assert compression_of(compression="gzip") == Compression.Gzip
+    assert compression_of() == "none"
+    assert compression_of(compression="gzip") == "gzip"
     # A misspelled environment value keeps the default rather than failing.
     monkeypatch.setenv("OTEL_EXPORTER_OTLP_COMPRESSION", "gzipp")
-    assert compression_of() == Compression.Gzip
+    assert compression_of() == "gzip"
 
 
 @pytest.mark.parametrize("value", [None, "TRUE", "1", "true"])
@@ -395,8 +394,8 @@ def test_tls_verification_is_skipped_only_for_true(monkeypatch, value, explicit)
     assert rt.tls_skip_verify is expected
     monkeypatch.setenv("CONFIDENT_OTEL_TLS_SKIP_VERIFY", str(not expected).lower())
     sessions = [
-        rt.processor.delegate.span_exporter._session,
-        rt.processor.delegate.factory("project-key")._session,
+        otlp_settings(rt.processor.delegate.span_exporter).session,
+        otlp_settings(rt.processor.delegate.factory("project-key")).session,
     ]
     ct.shutdown()
     sent = []
@@ -517,7 +516,7 @@ def test_explicit_config_overrides_trace_and_generic_env(monkeypatch):
     )
     exporter = rt.processor.delegate.span_exporter
     assert exporter._endpoint == "http://localhost:9999/custom"
-    assert exporter._headers == {
+    assert otlp_settings(exporter).headers == {
         "trace": "explicit-header",
         "x-confident-api-key": "explicit-key",
     }

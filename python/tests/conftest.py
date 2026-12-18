@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import jsonschema
 import pytest
@@ -15,6 +16,31 @@ from confident_trace._semconv import genai_v1_41_0 as ai
 ROOT = Path(__file__).resolve().parents[2]
 
 REGISTRY = json.loads((ROOT / "spec/genai/1.41.0.json").read_text())
+
+
+def otlp_settings(exporter):
+    client = getattr(exporter, "_client", None)
+    if client is None:
+        return SimpleNamespace(
+            timeout=exporter._timeout,
+            headers=exporter._headers,
+            compression=exporter._compression.value,
+            session=exporter._session,
+            certificate_file=exporter._certificate_file,
+        )
+    session = client._transport._session
+    exporter_defaults = {"content-type", "user-agent", "content-encoding"}
+    return SimpleNamespace(
+        timeout=client._timeout,
+        headers={
+            k: v
+            for k, v in client._headers.items()
+            if k.lower() not in exporter_defaults
+        },
+        compression=client._compression.value,
+        session=session,
+        certificate_file=session.verify,
+    )
 
 
 @pytest.fixture
