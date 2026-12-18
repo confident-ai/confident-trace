@@ -12,6 +12,7 @@ def pytest_configure(config):
     config.ci_inventory = {"collected": {}, "selected": [], "reports": []}
 
 
+@pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(config, items):
     suite, profile = os.environ["CI_SUITE"], os.environ["CI_PROFILE"]
     selected, deselected = [], []
