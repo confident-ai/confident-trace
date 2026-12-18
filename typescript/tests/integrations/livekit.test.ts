@@ -9,6 +9,8 @@ import {
   SimpleSpanProcessor,
 } from '@opentelemetry/sdk-trace-base';
 import { NodeTracerProvider } from '@opentelemetry/sdk-trace-node';
+import { createRequire } from 'node:module';
+import { satisfies } from 'semver';
 import { telemetry } from '@livekit/agents';
 import OpenAI from 'openai';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -182,28 +184,37 @@ it('does not flush deselected LiveKit lifecycle hooks', async () => {
   expect(flush).not.toHaveBeenCalled();
 });
 
-it('installs privacy filtering when LiveKit inherited our provider', async () => {
-  vi.stubEnv('LIVEKIT_TELEMETRY_ALLOW_PII', '0');
-  try {
-    const exporter = new InMemorySpanExporter();
-    const { init } = await import('@/runtime/init');
-    const { state } = await import('@/runtime/state');
-    const { attachLiveKit } = await import('@/auto/livekit');
-    const runtime = init({ exporter });
-    telemetry.tracer.setProvider(state.ownedProvider!.tracerProvider);
-    attachLiveKit({ telemetry });
-    const span = telemetry.tracer.startSpan({ name: 'agent_session' });
-    span.setAttribute('lk.pii.user_transcript', 'private transcript');
-    span.end();
-    await runtime.flush();
-    expect(exporter.getFinishedSpans()).toHaveLength(1);
-    expect(
-      exporter.getFinishedSpans()[0]!.attributes['lk.pii.user_transcript'],
-    ).toBeUndefined();
-  } finally {
-    vi.unstubAllEnvs();
-  }
-});
+const sdkCallsOnEnding = satisfies(
+  createRequire(import.meta.url)('@opentelemetry/sdk-trace-base/package.json')
+    .version,
+  '>=2.8.0',
+);
+
+it.skipIf(!sdkCallsOnEnding)(
+  'installs privacy filtering when LiveKit inherited our provider',
+  async () => {
+    vi.stubEnv('LIVEKIT_TELEMETRY_ALLOW_PII', '0');
+    try {
+      const exporter = new InMemorySpanExporter();
+      const { init } = await import('@/runtime/init');
+      const { state } = await import('@/runtime/state');
+      const { attachLiveKit } = await import('@/auto/livekit');
+      const runtime = init({ exporter });
+      telemetry.tracer.setProvider(state.ownedProvider!.tracerProvider);
+      attachLiveKit({ telemetry });
+      const span = telemetry.tracer.startSpan({ name: 'agent_session' });
+      span.setAttribute('lk.pii.user_transcript', 'private transcript');
+      span.end();
+      await runtime.flush();
+      expect(exporter.getFinishedSpans()).toHaveLength(1);
+      expect(
+        exporter.getFinishedSpans()[0]!.attributes['lk.pii.user_transcript'],
+      ).toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  },
+);
 
 it('reports an unsupported worker lifecycle instead of silently skipping the flush', async () => {
   const { init } = await import('@/runtime/init');
